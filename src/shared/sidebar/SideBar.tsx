@@ -3,18 +3,9 @@ import { OffcanvasMenuMount } from "@/shared/mobile-menu/MobileMenuCloneContext"
 import MenuClone from "@/shared/mobile-menu/MenuClone";
 
 interface SideBarProps {
-  open: boolean;
   hamburgerOpen: boolean;
   onClose: () => void;
 }
-
-const AVATARS = [
-  "avatar-10",
-  "avatar-11",
-  "avatar-12",
-  "avatar-13",
-  "avatar-14",
-] as const;
 
 function CloseIconSvg() {
   return (
@@ -123,12 +114,9 @@ function SocialGrid() {
 }
 
 export default function SideBar({
-  open,
   hamburgerOpen,
   onClose,
 }: SideBarProps) {
-  const isAnyOpen = open || hamburgerOpen;
-
   const isDarkMode = window.localStorage.getItem("theme") === "dark";
 
   return (
@@ -136,117 +124,14 @@ export default function SideBar({
       <MenuClone />
       {/* Overlay */}
       <div
-        className={`body-overlay sidebar-overlay ${isAnyOpen ? "apply" : ""}`}
-        aria-hidden={!isAnyOpen}
+        className={`body-overlay sidebar-overlay ${hamburgerOpen ? "apply" : ""}`}
+        aria-hidden={!hamburgerOpen}
         onClick={onClose}
         onKeyDown={(e) => e.key === "Escape" && onClose()}
         role="button"
         tabIndex={0}
         aria-label="Close sidebar"
       />
-
-      {/* at-offcanvas-area */}
-      <div className="at-offcanvas-area" aria-hidden={!open}>
-        <div className={`at-offcanvas ${open ? "opened" : ""}`}>
-          <div className="at-offcanvas-top d-flex align-items-center justify-content-between">
-            <div className="at-offcanvas-logo">
-              <Link
-                to="/"
-                onClick={onClose}
-                className="text-decoration-none d-inline-flex align-items-center gap-2"
-              >
-                <img
-                  data-width="30"
-                  src="/assets/imgs/template/logo/favicon.svg"
-                  alt="H Moni"
-                  width={30}
-                  height={30}
-                  style={{ filter: "none" }}
-                />
-                <h6
-                  className={
-                    "fw-700 fz-24 mb-0" + (isDarkMode ? " text-white" : "black")
-                  }
-                >
-                  H Moni
-                </h6>
-              </Link>
-            </div>
-            <div className="at-offcanvas-close-btn">
-              <button
-                type="button"
-                className="close-btn close-sidebar"
-                aria-label="Close"
-                onClick={onClose}
-              >
-                <CloseIconSvg />
-              </button>
-            </div>
-          </div>
-
-          <div className="at-offcanvas-content d-none d-xl-block">
-            <h3 className="at-offcanvas-title">Howdy!</h3>
-            <p className="fz-font-lg">
-              I blend strategy, creativity, and technology to help your ideas
-              grow, connect, and stand out in an ever-evolving digital world.
-            </p>
-          </div>
-
-          <div className="at-offcanvas-menu d-xl-none pb-50">
-            <nav />
-          </div>
-
-          <div className="at-offcanvas-gallery d-none d-xl-block">
-            <div className="sec-2-home-5__avatars-row d-flex gap-2">
-              {AVATARS.map((name) => (
-                <div
-                  key={name}
-                  className="sec-2-home-5__avatar-sm at-offcanvas-gallery-img"
-                >
-                  <img
-                    className="img-cover"
-                    src={`/assets/imgs/template/avatar/${name}.webp`}
-                    alt=""
-                    width={80}
-                    height={80}
-                  />
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="at-offcanvas-contact">
-            <h5 className="at-offcanvas-title sm">Get in touch</h5>
-            <ul>
-              {/* <li>
-                <a className="fz-font-lg" href="tel:8801931488975">
-                  8801931488975
-                </a>
-              </li> */}
-              <li>
-                <a className="fz-font-lg" href="mailto:hello@hmoni.com">
-                  hello@hmoni.com
-                </a>
-              </li>
-              <li>
-                <a
-                  className="fz-font-lg"
-                  href="#"
-                  onClick={(e) => e.preventDefault()}
-                >
-                  IT Incubation & Training Center KUET, <br />
-                  Khulna - 9203
-                </a>
-              </li>
-            </ul>
-          </div>
-
-          <div className="at-offcanvas-social">
-            <h3 className="at-offcanvas-title sm">Follow Me</h3>
-            <SocialGrid />
-          </div>
-        </div>
-      </div>
 
       {/* at-offcanvas-2-area */}
       <div

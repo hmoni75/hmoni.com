@@ -1,34 +1,34 @@
 import { Route, Routes } from "react-router-dom";
 import MainLayout from "@/layouts/MainLayout";
-import Home12Page from "@/pages/Home12Page";
-import About3Page from "@/pages/About3Page";
-import Portfolio1Page from "@/pages/Portfolio1Page";
-import PortfolioDetails1Page from "@/pages/PortfolioDetails1Page";
-import Archive3Page from "@/pages/Archive3Page";
-import BlogDetailsPage from "@/pages/BlogDetailsPage";
-import Contact1Page from "@/pages/Contact1Page";
-import Contact2Page from "@/pages/Contact2Page";
-import PricingPage from "@/pages/PricingPage";
-import NotFoundPage from "@/pages/NotFoundPage";
+import HomePage from "@/pages/home";
+import AboutPage from "@/pages/about-me";
+import PortfolioPage from "@/pages/portfolio";
+import PortfolioDetailsPage from "@/pages/portfolio-details";
+import BlogPage from "@/pages/blog";
+import BlogDetailsPage from "@/pages/blog-details";
+import ContactPage from "@/pages/contact";
+import Contact2Page from "@/pages/contact-2";
+import PricingPage from "@/pages/pricing";
+import NotFoundPage from "@/pages/not-found";
 
 export default function App() {
   return (
     <Routes>
-      <Route element={<MainLayout headerStyle={1} footerStyle={7} />}>
-        <Route path="/" element={<Home12Page />} />
-        <Route path="/about-me" element={<About3Page />} />
-        <Route path="/portfolio" element={<Portfolio1Page />} />
+      <Route element={<MainLayout />}>
+        <Route path="/" element={<HomePage />} />
+        <Route path="/about-me" element={<AboutPage />} />
+        <Route path="/portfolio" element={<PortfolioPage />} />
         <Route
           path="/portfolio-details-1"
-          element={<PortfolioDetails1Page />}
+          element={<PortfolioDetailsPage />}
         />
-        <Route path="/blog" element={<Archive3Page />} />
+        <Route path="/blog" element={<BlogPage />} />
         <Route path="/blog-details" element={<BlogDetailsPage />} />
         <Route path="/pricing" element={<PricingPage />} />
-        <Route path="/contact" element={<Contact1Page />} />
+        <Route path="/contact" element={<ContactPage />} />
         <Route path="/contact-2" element={<Contact2Page />} />
       </Route>
-      <Route element={<MainLayout headerStyle={1} footerStyle={12} />}>
+      <Route element={<MainLayout />}>
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>

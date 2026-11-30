@@ -5,14 +5,10 @@ import ThemeSwitcher from "@/shared/ThemeSwitcher";
 import { downloadCv } from "@/services/api";
 
 interface Header1Props {
-  onOpenSearch?: () => void;
-  onToggleSidebar?: () => void;
   onOpenHamburgerMenu?: () => void;
 }
 
 export default function Header1({
-  onOpenSearch,
-  onToggleSidebar,
   onOpenHamburgerMenu,
 }: Header1Props) {
   const [stickyVisible, setStickyVisible] = useState(false);

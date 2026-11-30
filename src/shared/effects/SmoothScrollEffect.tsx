@@ -9,10 +9,8 @@ type ScrollSmootherInstance = {
   ) => unknown;
   refresh?: (safe?: boolean) => void;
 };
-type TimelineInstance = { kill?: () => void };
-
 /**
- * Smooth scroll (ScrollSmoother) + Footer Fixed Bottom reveal.
+ * Smooth scroll (ScrollSmoother).
  *
  * Mirrors NextJS/components/effects/SmoothScrollEffect.tsx but additionally re-runs the
  * `[data-speed]` / `[data-lag]` scan whenever the route changes, because SPA navigation
@@ -20,14 +18,11 @@ type TimelineInstance = { kill?: () => void };
  */
 export default function SmoothScrollEffect() {
   const scrollSmootherRef = useRef<ScrollSmootherInstance | null>(null);
-  const footerTimelineRef = useRef<TimelineInstance | null>(null);
-  const resizeObserverRef = useRef<ResizeObserver | null>(null);
   const { pathname } = useLocation();
 
-  // One-time init of ScrollSmoother + footer reveal.
+  // One-time init of ScrollSmoother.
   useEffect(() => {
     let mounted = true;
-    let resizeHandler: (() => void) | null = null;
 
     const init = async () => {
       const gsap = (await import("gsap")).default;
@@ -38,27 +33,6 @@ export default function SmoothScrollEffect() {
 
       const smoothWrapper = document.getElementById("smooth-wrapper");
       const smoothContent = document.getElementById("smooth-content");
-      const footerFixedBottom = document.querySelector(".footer-fixed-bottom") as HTMLElement | null;
-      const footerPlaceholder = document.querySelector(".footer-placeholder") as HTMLElement | null;
-      const footerFixedBottomInner = document.querySelector(".footer-fixed-bottom .at-footer-area") as HTMLElement | null;
-      const mainElement = document.querySelector("#smooth-content main") as HTMLElement | null;
-
-      const updatePlaceholderHeight = () => {
-        if (!footerPlaceholder || !footerFixedBottom || !mounted) return;
-        footerPlaceholder.style.height = `${footerFixedBottom.offsetHeight}px`;
-        ScrollTrigger.refresh();
-      };
-
-      if (footerFixedBottom && footerPlaceholder) {
-        updatePlaceholderHeight();
-        resizeHandler = updatePlaceholderHeight;
-        window.addEventListener("resize", resizeHandler);
-        resizeObserverRef.current = new ResizeObserver(() => {
-          updatePlaceholderHeight();
-        });
-        resizeObserverRef.current.observe(footerFixedBottom);
-      }
-
       if (!mounted) return;
 
       // ScrollSmoother — let any plugin error surface in console for diagnostics.
@@ -79,36 +53,12 @@ export default function SmoothScrollEffect() {
         });
       }
 
-      if (!mounted) return;
-      updatePlaceholderHeight();
-
-      // Footer Fixed Bottom reveal
-      if (footerFixedBottom && footerFixedBottomInner && footerPlaceholder && mainElement) {
-        gsap.set(footerFixedBottomInner, { scale: 0.95 });
-        const tl = gsap
-          .timeline({
-            scrollTrigger: {
-              trigger: footerPlaceholder,
-              start: "top bottom",
-              end: "bottom bottom",
-              scrub: 1,
-              invalidateOnRefresh: true,
-            },
-          })
-          .to(footerFixedBottomInner, { scale: 1, ease: "none" }, 0);
-        footerTimelineRef.current = tl;
-      }
     };
 
     void init();
 
     return () => {
       mounted = false;
-      if (resizeHandler) window.removeEventListener("resize", resizeHandler);
-      resizeObserverRef.current?.disconnect();
-      resizeObserverRef.current = null;
-      footerTimelineRef.current?.kill?.();
-      footerTimelineRef.current = null;
       scrollSmootherRef.current?.kill?.();
       scrollSmootherRef.current = null;
     };
