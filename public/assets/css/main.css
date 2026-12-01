@@ -3638,6 +3638,143 @@ input[type=color] {
   font-weight: 500;
 }
 
+/* Full-screen navigation panel used by the React menu clone. */
+.at-menu-drawer-arrow {
+  display: none;
+}
+.at-offcanvas-2-area.menu-open,
+.at-offcanvas-2-area.menu-open-temp {
+  width: min(550px, calc(100vw - 24px));
+  height: 96%;
+  top: 2%;
+  right: 0;
+  left: auto;
+  transition: width 0s 0s;
+}
+.at-offcanvas-2-area .offcanvas-bg {
+  width: auto;
+  top: 2%;
+  right: 0;
+  bottom: 2%;
+  left: auto;
+  margin: 0;
+  border-radius: 28px;
+  width: min(550px, calc(100vw - 24px));
+}
+.at-offcanvas-2-wrapper {
+  width: 100%;
+  height: 100%;
+  padding: 75px 75px 48px;
+}
+.at-drawer-main-logo {
+  display: block;
+  width: 180px;
+  height: auto;
+}
+.at-offcanvas-2-left {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  transition: opacity 0.45s ease, transform 0.45s ease;
+}
+.at-offcanvas-2-wrapper .at-header-logo {
+  flex-shrink: 0;
+  margin-bottom: clamp(36px, 8vh, 110px) !important;
+}
+.at-offcanvas-menu {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+.at-offcanvas-menu nav > ul {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(8px, 1.2vh, 20px);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.at-offcanvas-menu nav > ul > li {
+  position: relative;
+  list-style: none;
+}
+.at-offcanvas-menu nav > ul > li > a {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0;
+  color: var(--at-common-black);
+  font-size: 48px;
+  font-weight: 600;
+  line-height: 1.12;
+  letter-spacing: -0.055em;
+  text-decoration: none;
+}
+.at-offcanvas-menu nav > ul > li > a .at-menu-drawer-arrow {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  display: block;
+  width: 30px;
+  height: 30px;
+  transform: translateY(-50%);
+}
+.at-offcanvas-menu nav > ul > li > a:hover {
+  opacity: 0.6;
+}
+.at-offcanvas-menu .at-menu-close {
+  top: 50%;
+  right: 0;
+  display: grid;
+  width: 48px;
+  height: 48px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--at-common-black);
+  transform: translateY(-50%);
+}
+.at-offcanvas-social {
+  flex-shrink: 0;
+  margin: clamp(28px, 5vh, 72px) 0 0;
+  padding-top: clamp(20px, 3vh, 40px);
+  border-top: 1px solid rgba(33, 33, 33, 0.14);
+}
+.at-offcanvas-social__grid {
+  gap: 10px 28px;
+}
+.at-offcanvas-social__link {
+  width: auto;
+  font-size: clamp(16px, 1.5vw, 23px);
+}
+@media (max-width: 767.98px) {
+  .at-offcanvas-2-area.menu-open,
+  .at-offcanvas-2-area.menu-open-temp {
+    width: 100%;
+    height: 100%;
+    top: 0;
+    right: 0;
+  }
+  .at-offcanvas-2-area .offcanvas-bg {
+    inset: 8px;
+    width: auto;
+    border-radius: 20px;
+  }
+  .at-offcanvas-2-wrapper {
+    padding: 32px 28px 28px;
+  }
+  .at-drawer-main-logo {
+    width: 150px;
+  }
+  .at-offcanvas-2-wrapper .at-header-logo {
+    margin-bottom: 48px !important;
+  }
+  .at-offcanvas-menu nav > ul > li > a {
+    font-size: clamp(36px, 9vw, 48px);
+  }
+}
+
 /*----------------------------------------*/
 /*  6.1 Footer Style 1
 /*----------------------------------------*/

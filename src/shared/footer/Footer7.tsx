@@ -199,7 +199,7 @@ export default function Footer7() {
                   className="footer-7__hours mt-30 at_fade_anim"
                   data-delay="0.4"
                 >
-                  <p className="footer-7__hours-label mb-1">Mo - Sa</p>
+                  <p className="footer-7__hours-label mb-1">Sat - Thu</p>
                   <p className="footer-7__hours-value mb-0">9am - 5pm</p>
                 </div>
               </div>

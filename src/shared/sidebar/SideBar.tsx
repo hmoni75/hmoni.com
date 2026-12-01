@@ -1,6 +1,8 @@
 import { Link } from "react-router-dom";
+import { useEffect, useState } from "react";
 import { OffcanvasMenuMount } from "@/shared/mobile-menu/MobileMenuCloneContext";
 import MenuClone from "@/shared/mobile-menu/MenuClone";
+import { getSocials, type SocialLink as ApiSocialLink } from "@/services/api";
 
 interface SideBarProps {
   hamburgerOpen: boolean;
@@ -44,6 +46,16 @@ interface SocialLink {
   h?: number;
 }
 
+function normalizeSocialPlatform(platform: string) {
+  const value = platform.toLowerCase().replace(/[^a-z]/g, "");
+  if (value.includes("twitter") || value === "x") return "twitter";
+  if (value.includes("linkedin")) return "linkedin";
+  if (value.includes("facebook")) return "facebook";
+  if (value.includes("instagram")) return "instagram";
+  if (value.includes("youtube")) return "youtube";
+  return value;
+}
+
 const socialLinks: readonly SocialLink[] = [
   {
     label: "Twitter",
@@ -79,16 +91,18 @@ const socialLinks: readonly SocialLink[] = [
   },
 ];
 
-function SocialGrid() {
+function SocialGrid({ urls }: { urls: Record<string, string> }) {
   return (
     <ul className="at-offcanvas-social__grid">
       {socialLinks.map((item) => (
         <li key={item.label}>
           <a
-            href={item.href}
+            href={urls[normalizeSocialPlatform(item.label)] ?? item.href}
             className="at-offcanvas-social__link"
             aria-label={item.ariaLabel}
-            onClick={(e) => item.href === "#" && e.preventDefault()}
+            target={(urls[normalizeSocialPlatform(item.label)] ?? item.href) === "#" ? undefined : "_blank"}
+            rel="noreferrer"
+            onClick={(e) => (urls[normalizeSocialPlatform(item.label)] ?? item.href) === "#" && e.preventDefault()}
           >
             <svg
               xmlns="http://www.w3.org/2000/svg"
@@ -117,7 +131,18 @@ export default function SideBar({
   hamburgerOpen,
   onClose,
 }: SideBarProps) {
-  const isDarkMode = window.localStorage.getItem("theme") === "dark";
+  const [socialUrls, setSocialUrls] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    let active = true;
+    getSocials().then((socials: ApiSocialLink[]) => {
+      if (!active) return;
+      setSocialUrls(Object.fromEntries(
+        socials.map((social) => [normalizeSocialPlatform(social.platform), social.url]),
+      ));
+    }).catch(() => {});
+    return () => { active = false; };
+  }, []);
 
   return (
     <OffcanvasMenuMount>
@@ -148,22 +173,12 @@ export default function SideBar({
                 className="text-decoration-none d-inline-flex align-items-center gap-2"
               >
                 <img
-                  className=""
-                  data-width="30"
-                  src="/assets/imgs/template/logo/favicon.svg"
+                  className="at-drawer-main-logo"
+                  src="/assets/imgs/template/logo/logo-d.svg"
                   alt="H Moni"
-                  width={30}
-                  height={30}
-                  style={{ filter: "none" }}
+                  width={180}
+                  height={80}
                 />
-                <h6
-                  className={
-                    "fw-700 fz-24 mb-0 " +
-                    (isDarkMode ? "text-white" : "text-black")
-                  }
-                >
-                  H Moni
-                </h6>
               </Link>
               <span
                 className="hamburger-close-btn close-sidebar"
@@ -181,7 +196,7 @@ export default function SideBar({
             </div>
 
             <div className="at-offcanvas-social">
-              <SocialGrid />
+              <SocialGrid urls={socialUrls} />
             </div>
 
             <span
