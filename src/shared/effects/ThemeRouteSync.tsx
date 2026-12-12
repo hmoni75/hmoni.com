@@ -20,8 +20,7 @@ export default function ThemeRouteSync() {
         if (theme === "dark" || theme === "light") {
             html.setAttribute("data-bs-theme", theme);
         } else {
-            const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-            html.setAttribute("data-bs-theme", prefersDark ? "dark" : "light");
+            html.setAttribute("data-bs-theme", "dark");
         }
     }, [pathname]);
 
