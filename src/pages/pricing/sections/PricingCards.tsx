@@ -200,7 +200,7 @@ export default function Section12Pricing({
                 <ul className="home-2-pricing-card__features">
                   {plan.features.map((feature, i) => (
                     <li key={i}>
-                      <span className="home-2-pricing-card__feature-icon dark-mode-invert">
+                      <span className="home-2-pricing-card__feature-icon">
                         {FEATURE_ICON_SVG}
                       </span>
                       {feature}
