@@ -5982,6 +5982,16 @@ input[type=color] {
   border-color: rgba(240, 70, 14, 0.16);
 }
 
+[data-bs-theme="dark"] .sec-3-home-12__lede,
+[data-bs-theme="dark"] .card-home-12-service__desc,
+[data-bs-theme="dark"] .card-home-12-service__tag {
+  color: #c6c4c8;
+}
+
+[data-bs-theme="dark"] .card-home-12-service__tag {
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
 [data-bs-theme="dark"] .card-home-12-service:hover,
 [data-bs-theme="dark"] .card-home-12-service:focus-visible {
   border-color: rgba(240, 70, 14, 0.55);
