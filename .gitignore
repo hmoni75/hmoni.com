@@ -26,10 +26,11 @@ lerna-debug.log*
 *.sln
 *.sw?
 
-# Env
+# Env & local DB scripts
 .env
 .env.*
 !.env.example
+populate_remote_db*
 
 # TypeScript
 *.tsbuildinfo

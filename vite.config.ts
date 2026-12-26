@@ -1,82 +1,53 @@
-import { defineConfig } from "vite";
+import { defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react";
 import path from "node:path";
 
-export default defineConfig({
-  plugins: [react()],
-  resolve: {
-    alias: {
-      "@": path.resolve(__dirname, "./src"),
-    },
-  },
-  server: {
-    port: 5173,
-    proxy: {
-      "/api/manage-hero": {
-        target: "https://manage.hmoni.com",
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, process.cwd(), "");
+  const cmsOrigin = (env.VITE_API_BASE_URL || "https://qa.hmoni.com/api")
+    .replace(/\/api\/?$/, "")
+    .replace(/\/$/, "");
+
+  const proxyRoutes: Array<[string, string]> = [
+    ["/api/manage-hero", "/api/hero"],
+    ["/api/manage-projects", "/api/projects"],
+    ["/api/manage-services", "/api/services"],
+    ["/api/manage-pricing", "/api/pricing"],
+    ["/api/manage-process", "/api/process"],
+    ["/api/manage-faqs", "/api/faqs"],
+    ["/api/manage-testimonials", "/api/testimonials"],
+    ["/api/manage-experiences", "/api/experiences"],
+    ["/api/manage-stats", "/api/stats"],
+    ["/api/manage-techstack", "/api/techstack"],
+    ["/api/manage-blogs", "/api/blogs"],
+    ["/api/manage-socials", "/api/socials"],
+    ["/api/manage-settings", "/api/settings"],
+    ["/api/manage-contacts", "/api/contacts"],
+    ["/api/manage-newsletter", "/api/newsletter"],
+    ["/api/manage-cv", "/api/cv"],
+  ];
+
+  const proxy = Object.fromEntries(
+    proxyRoutes.map(([from, to]) => [
+      from,
+      {
+        target: cmsOrigin,
         changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/api\/manage-hero/, "/api/hero"),
+        rewrite: (p: string) => p.replace(new RegExp(`^${from}`), to),
       },
-      "/api/manage-projects": {
-        target: "https://manage.hmoni.com",
-        changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/api\/manage-projects/, "/api/projects"),
-      },
-      "/api/manage-services": {
-        target: "https://manage.hmoni.com",
-        changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/api\/manage-services/, "/api/services"),
-      },
-      "/api/manage-pricing": {
-        target: "https://manage.hmoni.com",
-        changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/api\/manage-pricing/, "/api/pricing"),
-      },
-      "/api/manage-process": {
-        target: "https://manage.hmoni.com",
-        changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/api\/manage-process/, "/api/process"),
-      },
-      "/api/manage-faqs": {
-        target: "https://manage.hmoni.com",
-        changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/api\/manage-faqs/, "/api/faqs"),
-      },
-      "/api/manage-testimonials": {
-        target: "https://manage.hmoni.com",
-        changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/api\/manage-testimonials/, "/api/testimonials"),
-      },
-      "/api/manage-experiences": {
-        target: "https://manage.hmoni.com",
-        changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/api\/manage-experiences/, "/api/experiences"),
-      },
-      "/api/manage-techstack": {
-        target: "https://manage.hmoni.com",
-        changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/api\/manage-techstack/, "/api/techstack"),
-      },
-      "/api/manage-blogs": {
-        target: "https://manage.hmoni.com",
-        changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/api\/manage-blogs/, "/api/blogs"),
-      },
-      "/api/manage-socials": {
-        target: "https://manage.hmoni.com",
-        changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/api\/manage-socials/, "/api/socials"),
-      },
-      "/api/manage-contacts": {
-        target: "https://manage.hmoni.com",
-        changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/api\/manage-contacts/, "/api/contacts"),
-      },
-      "/api/manage-cv": {
-        target: "https://manage.hmoni.com",
-        changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/api\/manage-cv/, "/api/cv"),
+    ]),
+  );
+
+  return {
+    plugins: [react()],
+    resolve: {
+      alias: {
+        "@": path.resolve(__dirname, "./src"),
       },
     },
-  },
+    server: {
+      port: 5173,
+      proxy,
+    },
+  };
 });

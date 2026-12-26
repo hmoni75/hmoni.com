@@ -1,4 +1,9 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import {
+  DEFAULT_SITE_SETTINGS,
+  getSiteSettings,
+  type SiteSettings,
+} from "@/services/api";
 
 type Props = {
   title: string;
@@ -9,18 +14,41 @@ type Props = {
 
 export default function PageMeta({
   title,
-  description = "H Moni — Official Portfolio & Creative Studio. Crafting high-performance digital experiences, UI/UX design, brand strategy, and modern web engineering.",
-  image = "https://hmoni.com/assets/imgs/template/logo/favicon.svg",
+  description,
+  image,
   url = "https://hmoni.com",
 }: Props) {
+  const [settings, setSettings] = useState<SiteSettings>(DEFAULT_SITE_SETTINGS);
+
   useEffect(() => {
-    // 1. Dynamic Page Title
-    const formattedTitle = title.includes("H Moni")
+    let active = true;
+    getSiteSettings().then((data) => {
+      if (active && data) {
+        setSettings(data);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    const brand = settings.brandName || "H Moni";
+    const resolvedDesc =
+      description ||
+      settings.metaDescription ||
+      DEFAULT_SITE_SETTINGS.metaDescription ||
+      "";
+    const resolvedKeywords =
+      settings.metaKeywords || DEFAULT_SITE_SETTINGS.metaKeywords || "";
+    const resolvedImage =
+      image || settings.ogImage || DEFAULT_SITE_SETTINGS.ogImage || "";
+
+    const formattedTitle = title.includes(brand)
       ? title
-      : `${title} | H Moni`;
+      : `${title} | ${brand}`;
     document.title = formattedTitle;
 
-    // Helper to safely set meta tag content
     const setMeta = (attrName: string, attrVal: string, content: string) => {
       let meta = document.querySelector(
         `meta[${attrName}="${attrVal}"]`,
@@ -33,36 +61,29 @@ export default function PageMeta({
       meta.setAttribute("content", content);
     };
 
-    // 2. Standard Search Engine SEO Meta Tags
-    setMeta("name", "description", description);
-    setMeta(
-      "name",
-      "keywords",
-      "H Moni, H Moni Portfolio, H Moni Official, Creative Studio, UI UX Designer, Full Stack Developer, Web Development",
-    );
-    setMeta("name", "author", "H Moni");
+    setMeta("name", "description", resolvedDesc);
+    setMeta("name", "keywords", resolvedKeywords);
+    setMeta("name", "author", brand);
     setMeta(
       "name",
       "robots",
       "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1",
     );
 
-    // 3. OpenGraph Social Auto-Marketing Tags (Facebook, LinkedIn, WhatsApp)
-    setMeta("property", "og:site_name", "H Moni");
+    setMeta("property", "og:site_name", brand);
     setMeta("property", "og:title", formattedTitle);
-    setMeta("property", "og:description", description);
+    setMeta("property", "og:description", resolvedDesc);
     setMeta("property", "og:type", "website");
-    setMeta("property", "og:image", image);
+    setMeta("property", "og:image", resolvedImage);
     setMeta("property", "og:url", url);
 
-    // 4. Twitter Cards Auto-Marketing Meta Tags
     setMeta("name", "twitter:card", "summary_large_image");
     setMeta("name", "twitter:site", "@hmoni");
     setMeta("name", "twitter:creator", "@hmoni");
     setMeta("name", "twitter:title", formattedTitle);
-    setMeta("name", "twitter:description", description);
-    setMeta("name", "twitter:image", image);
-  }, [title, description, image, url]);
+    setMeta("name", "twitter:description", resolvedDesc);
+    setMeta("name", "twitter:image", resolvedImage);
+  }, [title, description, image, url, settings]);
 
   return null;
 }

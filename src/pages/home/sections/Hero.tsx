@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import Swiper from "swiper";
 import { Autoplay, FreeMode } from "swiper/modules";
-import { getHeroTiles } from "@/services/api";
+import { CMS_ORIGIN, getHeroTiles } from "@/services/api";
 
 export interface HeroTileItem {
   id: number;
@@ -115,11 +115,14 @@ export default function Section1() {
     ) {
       return img;
     }
-    if (img.startsWith("/")) {
-      return img;
+    if (img.startsWith("/uploads/") || img.startsWith("/storage/")) {
+      return `${CMS_ORIGIN}${img}`;
     }
     if (img.startsWith("uploads/") || img.startsWith("storage/")) {
-      return `https://manage.hmoni.com/${img}`;
+      return `${CMS_ORIGIN}/${img}`;
+    }
+    if (img.startsWith("/")) {
+      return img;
     }
     return `/assets/imgs/pages/home-12/${img}`;
   };

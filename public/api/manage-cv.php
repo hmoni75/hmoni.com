@@ -8,24 +8,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
     exit();
 }
 
-$ch = curl_init('https://manage.hmoni.com/api/cv/download');
-curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
-curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
-curl_setopt($ch, CURLOPT_TIMEOUT, 20);
-curl_setopt($ch, CURLOPT_USERAGENT, 'HMoniProxy/1.0');
+$targets = [
+    'https://qa.hmoni.com/api/cv/download',
+    'https://manage.hmoni.com/api/cv/download',
+];
 
-$response = curl_exec($ch);
-$httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-$contentType = curl_getinfo($ch, CURLINFO_CONTENT_TYPE);
-curl_close($ch);
+foreach ($targets as $url) {
+    $ch = curl_init($url);
+    curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+    curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
+    curl_setopt($ch, CURLOPT_TIMEOUT, 20);
+    curl_setopt($ch, CURLOPT_USERAGENT, 'HMoniProxy/2.0');
 
-if ($response !== false && $httpCode >= 200 && $httpCode < 400) {
-    header("Content-Type: " . ($contentType ? $contentType : "application/pdf"));
-    header("Content-Disposition: attachment; filename=\"H_Moni_CV.pdf\"");
-    echo $response;
-} else {
-    // If download route fails, redirect to direct URL
-    header("Location: https://manage.hmoni.com/api/cv/download");
-    exit();
+    $response = curl_exec($ch);
+    $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $contentType = curl_getinfo($ch, CURLINFO_CONTENT_TYPE);
+    curl_close($ch);
+
+    if ($response !== false && $httpCode >= 200 && $httpCode < 400) {
+        header("Content-Type: " . ($contentType ? $contentType : "application/pdf"));
+        header("Content-Disposition: attachment; filename=\"H_Moni_CV.pdf\"");
+        echo $response;
+        exit();
+    }
 }
+
+header("Location: /assets/cv.pdf");
+exit();

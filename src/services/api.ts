@@ -1,24 +1,77 @@
-// Centralized API Service for hmoni.com
-// Syncs with cPanel MySQL database backend (/api/*.php) with automatic localStorage fallback
+// Centralized Headless CMS API Client for hmoni.com
+// Connects to qa.hmoni.com / manage.hmoni.com Next.js Admin Panel & MySQL CMS API
+// with same-origin proxy support and resilient localStorage / default fallbacks.
 
-const API_BASE_URL = '/api';
+const ENV_API_BASE = (
+  (import.meta as unknown as { env?: Record<string, string | undefined> }).env
+    ?.VITE_API_BASE_URL || ""
+)
+  .trim()
+  .replace(/\/$/, "");
 
-// Interfaces
+export const CMS_ORIGIN = ENV_API_BASE
+  ? ENV_API_BASE.replace(/\/api$/, "")
+  : "https://qa.hmoni.com";
+
+function buildEndpoints(proxyName: string, apiPath: string): string[] {
+  const list: string[] = [];
+  if (ENV_API_BASE) {
+    list.push(`${ENV_API_BASE}/${apiPath}`);
+  }
+  list.push(`/api/manage-${proxyName}`);
+  list.push(`/api/manage-${proxyName}.php`);
+  const qaUrl = `https://qa.hmoni.com/api/${apiPath}`;
+  if (!list.includes(qaUrl)) list.push(qaUrl);
+  const manageUrl = `https://manage.hmoni.com/api/${apiPath}`;
+  if (!list.includes(manageUrl)) list.push(manageUrl);
+  return list;
+}
+
+export function getImgSrc(
+  img?: string,
+  fallback = "/assets/imgs/pages/home-13/sec-3-img-1.webp",
+): string {
+  if (!img) return fallback;
+  if (
+    img.startsWith("http://") ||
+    img.startsWith("https://") ||
+    img.startsWith("data:")
+  ) {
+    return img;
+  }
+  if (img.startsWith("/uploads/") || img.startsWith("/storage/")) {
+    return `${CMS_ORIGIN}${img}`;
+  }
+  if (img.startsWith("uploads/") || img.startsWith("storage/")) {
+    return `${CMS_ORIGIN}/${img}`;
+  }
+  if (img.startsWith("/")) {
+    return img;
+  }
+  return `/assets/imgs/pages/home-13/${img}`;
+}
+
+// -------------------------------------------------------------
+// INTERFACES
+// -------------------------------------------------------------
 export interface HeroTile {
   id: number;
   title: string;
   img: string;
   mod: string;
+  sort_order?: number;
 }
 
 export interface Project {
   id: number;
+  slug?: string;
   title: string;
   category: string;
   location?: string;
   size?: string;
   service?: string;
   link?: string;
+  demo_url?: string;
   img: string;
   status?: string;
   featured?: boolean;
@@ -33,24 +86,6 @@ export interface Project {
   solution?: string;
   outcome?: string;
   images?: string[];
-}
-
-export function getImgSrc(img?: string): string {
-  if (!img) return "/assets/imgs/pages/home-13/sec-3-img-1.webp";
-  if (
-    img.startsWith("http://") ||
-    img.startsWith("https://") ||
-    img.startsWith("data:")
-  ) {
-    return img;
-  }
-  if (img.startsWith("/")) {
-    return img;
-  }
-  if (img.startsWith("uploads/") || img.startsWith("storage/")) {
-    return `https://manage.hmoni.com/${img}`;
-  }
-  return `/assets/imgs/pages/home-13/${img}`;
 }
 
 export interface Service {
@@ -140,17 +175,27 @@ export interface TechStackItem {
   proficiency: string;
 }
 
-export interface BlogPost {
+export interface BlogItem {
   id: number;
   title: string;
   slug: string;
-  category: string;
-  author: string;
-  date_str: string;
-  img: string;
+  category?: "design" | "photography" | "marketing" | string;
+  tag?: string;
   excerpt: string;
   content: string;
+  content_html?: string;
+  reading_time?: number;
+  author?: string;
+  date?: string;
+  date_str?: string;
+  image?: string;
+  img?: string;
+  meta_title?: string;
+  meta_description?: string;
+  og_image?: string;
 }
+
+export type BlogPost = BlogItem;
 
 export interface ContactMessage {
   id: number;
@@ -165,1201 +210,1145 @@ export interface ContactMessage {
 
 export interface SiteSettings {
   brandName?: string;
+  tagline?: string;
   contactEmail?: string;
+  contactPhone?: string;
   officeAddress?: string;
   studioAddress?: string;
   workingHours?: string;
   metaTitle?: string;
+  metaDescription?: string;
   metaKeywords?: string;
-  [key: string]: any;
+  ogImage?: string;
+  [key: string]: string | undefined;
 }
 
-// Generic Fetch helper
-async function fetchApi<T>(endpoint: string, options?: RequestInit): Promise<T | null> {
+export interface CvMetadata {
+  id?: number;
+  filename?: string;
+  file_size?: number;
+  file_url?: string;
+  title?: string;
+}
+
+function readCache<T>(key: string, fallback: T): T {
   try {
-    const res = await fetch(`${API_BASE_URL}/${endpoint}`, {
-      headers: {
-        'Content-Type': 'application/json',
-        ...options?.headers,
-      },
-      ...options,
-    });
-    if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
-    const json = await res.json();
-    return json.data !== undefined ? json.data : json;
-  } catch (err) {
-    console.warn(`API call to ${endpoint} failed, falling back to local storage:`, err);
-    return null;
+    const raw = localStorage.getItem(key);
+    if (raw) return JSON.parse(raw) as T;
+  } catch {
+    // Ignore storage read errors
   }
+  return fallback;
+}
+
+function writeCache(key: string, value: unknown): void {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+function parseArrayField(val: unknown, jsonFallback?: unknown): string[] {
+  if (Array.isArray(val)) return val.map(String).filter(Boolean);
+  if (typeof jsonFallback === "string" && jsonFallback.trim()) {
+    try {
+      const parsed = JSON.parse(jsonFallback);
+      if (Array.isArray(parsed)) return parsed.map(String).filter(Boolean);
+    } catch {
+      // Ignore malformed JSON
+    }
+  }
+  if (typeof val === "string" && val.trim()) {
+    return val
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+  }
+  return [];
 }
 
 // -------------------------------------------------------------
 // 1. HERO CAROUSEL TILES
 // -------------------------------------------------------------
-const MANAGE_HERO_API_ENDPOINTS = [
-  '/api/manage-hero', // Same-origin proxy (Vercel/Vite rewrite)
-  '/api/manage-hero.php', // cPanel / PHP server proxy
-  'https://manage.hmoni.com/api/hero',
-];
-
 const DEFAULT_HERO_TILES: HeroTile[] = [
-  { id: 1, title: 'Brand Identity 1', img: 'sec-1-tile-1.webp', mod: 'brand-1' },
-  { id: 2, title: 'Digital Product 2', img: 'sec-1-tile-2.webp', mod: 'neutral-100' },
-  { id: 3, title: 'Creative Layout 3', img: 'sec-1-tile-3.webp', mod: 'neutral-800' },
-  { id: 4, title: 'UIUX Showcase 4', img: 'sec-1-tile-4.webp', mod: 'brand-2' },
-  { id: 5, title: 'Visual Story 5', img: 'sec-1-tile-5.webp', mod: 'neutral-300' },
-  { id: 6, title: 'Mobile App 6', img: 'sec-1-tile-6.webp', mod: 'brand-1' }
+  { id: 1, title: "Brand Identity 1", img: "sec-1-tile-1.webp", mod: "brand-1" },
+  { id: 2, title: "Digital Product 2", img: "sec-1-tile-2.webp", mod: "neutral-100" },
+  { id: 3, title: "Creative Layout 3", img: "sec-1-tile-3.webp", mod: "neutral-800" },
+  { id: 4, title: "UIUX Showcase 4", img: "sec-1-tile-4.webp", mod: "brand-2" },
+  { id: 5, title: "Visual Story 5", img: "sec-1-tile-5.webp", mod: "neutral-300" },
+  { id: 6, title: "Mobile App 6", img: "sec-1-tile-6.webp", mod: "brand-1" },
 ];
 
 export async function getHeroTiles(): Promise<HeroTile[]> {
-  // 1. Try Manage Project Endpoints (proxy first to avoid CORS)
-  for (const url of MANAGE_HERO_API_ENDPOINTS) {
+  for (const url of buildEndpoints("hero", "hero")) {
     try {
-      const res = await fetch(url, {
-        headers: { 'Accept': 'application/json' },
-      });
-      if (res.ok) {
-        const json = await res.json();
-        const rawList = Array.isArray(json)
-          ? json
-          : (json.data || json.hero || json.tiles || json.slides || json.images || []);
-
-        if (Array.isArray(rawList) && rawList.length > 0) {
-          const mappedTiles: HeroTile[] = rawList.map((item: any, idx: number) => {
-            if (typeof item === 'string') {
-              return { id: idx + 1, title: `Slide ${idx + 1}`, img: item, mod: 'brand-1' };
+      const res = await fetch(url, { headers: { Accept: "application/json" } });
+      if (!res.ok) continue;
+      const json = await res.json();
+      const rawList = Array.isArray(json)
+        ? json
+        : json.data || json.hero || json.tiles || json.slides || json.images || [];
+      if (Array.isArray(rawList) && rawList.length > 0) {
+        const mapped = rawList
+          .map((item: Record<string, unknown> | string, idx: number): HeroTile => {
+            if (typeof item === "string") {
+              return { id: idx + 1, title: `Slide ${idx + 1}`, img: item, mod: "brand-1" };
             }
             return {
-              id: item.id || idx + 1,
-              title: item.title || item.name || `Slide ${idx + 1}`,
-              img: item.img || item.image || item.url || item.src || item.image_url || item.path || '',
-              mod: item.mod || item.style || 'brand-1',
+              id: Number(item.id) || idx + 1,
+              title: String(item.title || item.name || `Slide ${idx + 1}`),
+              img: String(
+                item.img || item.image || item.url || item.src || item.image_url || item.path || "",
+              ),
+              mod: String(item.mod || item.style || "brand-1"),
+              sort_order: Number(item.sort_order) || idx + 1,
             };
-          }).filter((t: HeroTile) => !!t.img);
-
-          if (mappedTiles.length > 0) {
-            localStorage.setItem('hmoni_hero_tiles', JSON.stringify(mappedTiles));
-            return mappedTiles;
-          }
+          })
+          .filter((t) => Boolean(t.img));
+        if (mapped.length > 0) {
+          writeCache("hmoni_hero_tiles", mapped);
+          return mapped;
         }
       }
-    } catch (err) {
-      // ignore CORS/network error and try next endpoint
+    } catch {
+      // Try next endpoint
     }
   }
-
-  // 2. Secondary fallback: /api/hero.php
-  const remote = await fetchApi<HeroTile[]>('hero.php');
-  if (remote && Array.isArray(remote) && remote.length > 0) {
-    localStorage.setItem('hmoni_hero_tiles', JSON.stringify(remote));
-    return remote;
-  }
-
-  // 3. Tertiary fallback: LocalStorage or Default Tiles
-  const local = localStorage.getItem('hmoni_hero_tiles');
-  return local ? JSON.parse(local) : DEFAULT_HERO_TILES;
-}
-
-export async function saveHeroTile(tile: Partial<HeroTile>): Promise<boolean> {
-  const res = await fetchApi<any>('hero.php', {
-    method: 'POST',
-    body: JSON.stringify(tile),
-  });
-  return !!res;
-}
-
-export async function deleteHeroTile(id: number): Promise<boolean> {
-  const res = await fetchApi<any>(`hero.php?id=${id}`, { method: 'DELETE' });
-  return !!res;
-}
-
-export async function resetHeroTiles(): Promise<boolean> {
-  const res = await fetchApi<any>('hero.php', {
-    method: 'POST',
-    body: JSON.stringify({ action: 'reset' }),
-  });
-  return !!res;
+  return readCache("hmoni_hero_tiles", DEFAULT_HERO_TILES);
 }
 
 // -------------------------------------------------------------
-// 2. PROJECTS
+// 2. PROJECTS & CASE STUDIES
 // -------------------------------------------------------------
-const MANAGE_PROJECTS_API_ENDPOINTS = [
-  '/api/manage-projects', // Same-origin proxy (Vercel/Vite rewrite)
-  '/api/manage-projects.php', // cPanel / PHP server proxy
-  'https://manage.hmoni.com/api/projects',
-];
-
 const DEFAULT_PROJECTS: Project[] = [
   {
     id: 1,
-    title: 'The Obsidian Coastal Villa',
-    category: 'Residential & Architecture',
-    location: 'Oslo, Norway',
-    size: '12,400 Sq Ft',
-    service: 'Architecture & Interior',
-    link: '/portfolio-details-1',
-    img: '/assets/imgs/pages/home-13/sec-3-img-1.webp',
-    status: 'Published',
+    slug: "the-obsidian-coastal-villa",
+    title: "The Obsidian Coastal Villa",
+    category: "Residential & Architecture",
+    location: "Oslo, Norway",
+    size: "12,400 Sq Ft",
+    service: "Architecture & Interior",
+    link: "/portfolio-details-1?id=1",
+    img: "/assets/imgs/pages/home-13/sec-3-img-1.webp",
+    status: "Published",
     featured: true,
-    description: 'Luxurious coastal residence with obsidian stone finishes.',
-    tags: ['Architecture', 'Interior', 'Luxury']
+    description: "Luxurious coastal residence with obsidian stone finishes.",
+    tags: ["Architecture", "Interior", "Luxury"],
+    client: "Obsidian Group",
+    release_date: "2026",
+    role: "Lead Designer & Architect",
+    duration: "8 Weeks",
+    intro: "Luxurious coastal residence with obsidian stone finishes and panoramic fjord views.",
+    challenge:
+      "Balancing raw Nordic basalt geometry with warm acoustic interiors capable of withstanding harsh coastal weather.",
+    solution:
+      "Engineered cantilevered timber-and-stone volumes paired with triple-glazed thermal framing and bespoke lighting.",
+    outcome:
+      "Delivered on schedule with architectural recognition and a 40% reduction in seasonal heating demand.",
+    images: [
+      "/assets/imgs/pages/img-177.webp",
+      "/assets/imgs/pages/img-176.webp",
+      "/assets/imgs/pages/img-178.webp",
+    ],
   },
   {
     id: 2,
-    title: 'Atrium of Quiet Light',
-    category: 'Hospitality & Wellness',
-    location: 'Kyoto, Japan',
-    size: '44,200 Sq Ft',
-    service: 'Master Planning',
-    link: '/portfolio-details-1',
-    img: '/assets/imgs/pages/home-13/sec-3-img-2.webp',
-    status: 'Published',
+    slug: "atrium-of-quiet-light",
+    title: "Atrium of Quiet Light",
+    category: "Hospitality & Wellness",
+    location: "Kyoto, Japan",
+    size: "44,200 Sq Ft",
+    service: "Master Planning",
+    link: "/portfolio-details-1?id=2",
+    img: "/assets/imgs/pages/home-13/sec-3-img-2.webp",
+    status: "Published",
     featured: true,
-    description: 'Peaceful atrium hotel designed around natural daylight.',
-    tags: ['Wellness', 'Hotel', 'Kyoto']
+    description: "Peaceful atrium hotel designed around natural daylight.",
+    tags: ["Wellness", "Hotel", "Kyoto"],
+    client: "Kyoto Wellness Retreat",
+    release_date: "2026",
+    role: "Spatial & Digital Experience Lead",
+    duration: "10 Weeks",
+    intro: "Peaceful atrium hotel and digital booking sanctuary designed around seasonal daylight.",
+    challenge:
+      "Translating quiet Japanese spatial hospitality into both physical wayfinding and a frictionless guest portal.",
+    solution:
+      "Crafted a calm editorial design system, cedar-inspired palette, and mobile concierge flow.",
+    outcome: "Achieved 96% direct guest satisfaction and a 32% lift in direct suite bookings.",
+    images: [
+      "/assets/imgs/pages/img-178.webp",
+      "/assets/imgs/pages/img-179.webp",
+      "/assets/imgs/pages/img-180.webp",
+    ],
   },
   {
     id: 3,
-    title: 'Stratum Cultural Pavilion',
-    category: 'Cultural & Civic',
-    location: 'Milan, Italy',
-    size: '118,300 Sq Ft',
-    service: 'Architecture & Engineering',
-    link: '/portfolio-details-1',
-    img: '/assets/imgs/pages/home-13/sec-3-img-3.webp',
-    status: 'Published',
+    slug: "stratum-cultural-pavilion",
+    title: "Stratum Cultural Pavilion",
+    category: "Cultural & Civic",
+    location: "Milan, Italy",
+    size: "118,300 Sq Ft",
+    service: "Architecture & Engineering",
+    link: "/portfolio-details-1?id=3",
+    img: "/assets/imgs/pages/home-13/sec-3-img-3.webp",
+    status: "Published",
     featured: true,
-    description: 'Multi-tier cultural space built for exhibitions.',
-    tags: ['Milan', 'Exhibition', 'Civil']
-  }
+    description: "Multi-tier cultural space built for exhibitions.",
+    tags: ["Milan", "Exhibition", "Civil"],
+    client: "Fondazione Stratum",
+    release_date: "2025",
+    role: "Creative Director",
+    duration: "12 Weeks",
+    intro: "Multi-tier civic exhibition space and interactive visitor companion platform.",
+    challenge:
+      "Unifying physical exhibition halls with real-time digital ticketing and audio-visual storytelling.",
+    solution:
+      "Modular spatial identity, responsive web companion, and high-contrast typographic wayfinding.",
+    outcome: "Welcomed over 180,000 visitors in its opening season.",
+    images: [
+      "/assets/imgs/pages/img-181.webp",
+      "/assets/imgs/pages/img-182.webp",
+      "/assets/imgs/pages/img-183.webp",
+    ],
+  },
 ];
 
+function mapRawProject(p: Record<string, unknown>, idx: number): Project {
+  const id = Number(p.id) || idx + 1;
+  const title = String(p.title || `Project ${idx + 1}`);
+  const slug =
+    String(p.slug || "") ||
+    title
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "") ||
+    String(id);
+  const demoUrl = String(p.demo_url || "");
+  const rawLink = String(p.link || "");
+  const internalLink =
+    rawLink && rawLink.startsWith("/portfolio-details")
+      ? rawLink.includes("?")
+        ? rawLink
+        : `/portfolio-details-1?id=${id}`
+      : `/portfolio-details-1?id=${id}`;
+
+  return {
+    id,
+    slug,
+    title,
+    category: String(p.category || "UI / UX Design"),
+    location: String(p.location || p.loc || ""),
+    size: String(p.size || ""),
+    service: String(p.service || ""),
+    link: internalLink,
+    demo_url:
+      demoUrl ||
+      (rawLink.startsWith("http://") || rawLink.startsWith("https://")
+        ? rawLink
+        : ""),
+    img: String(
+      p.img || p.image || p.url || p.src || p.image_url || p.path || "",
+    ),
+    status: String(p.status || "Published"),
+    featured: p.featured !== undefined ? Boolean(p.featured) : true,
+    description: String(p.description || p.desc || ""),
+    tags: parseArrayField(p.tags, p.tags_json),
+    client: String(p.client || p.client_name || ""),
+    release_date: String(p.release_date || p.year || p.date || ""),
+    role: String(p.role || p.service || p.category || ""),
+    duration: String(p.duration || p.size || ""),
+    intro: String(p.intro || p.description || p.desc || ""),
+    challenge: String(p.challenge || ""),
+    solution: String(p.solution || ""),
+    outcome: String(p.outcome || ""),
+    images: parseArrayField(p.images, p.images_json),
+  };
+}
+
 export async function getProjects(): Promise<Project[]> {
-  for (const url of MANAGE_PROJECTS_API_ENDPOINTS) {
+  for (const url of buildEndpoints("projects", "projects")) {
     try {
-      const res = await fetch(url, {
-        headers: { 'Accept': 'application/json' },
-      });
-      if (res.ok) {
-        const json = await res.json();
-        const rawList = Array.isArray(json)
-          ? json
-          : (json.data || json.projects || json.items || []);
-
-        if (Array.isArray(rawList) && rawList.length > 0) {
-          const mappedProjects: Project[] = rawList.map((p: any, idx: number) => {
-            return {
-              id: p.id || idx + 1,
-              title: p.title || `Project ${idx + 1}`,
-              category: p.category || 'Architecture',
-              location: p.location || p.loc || '',
-              size: p.size || '',
-              service: p.service || '',
-              link: p.link || `/portfolio-details-1?id=${p.id || idx + 1}`,
-              img: p.img || p.image || p.url || p.src || p.image_url || p.path || '',
-              status: p.status || 'Published',
-              featured: p.featured !== undefined ? !!p.featured : true,
-              description: p.description || p.desc || '',
-              tags: Array.isArray(p.tags) ? p.tags : (p.tags_json ? JSON.parse(p.tags_json) : []),
-              client: p.client || p.client_name || '',
-              release_date: p.release_date || p.year || p.date || '',
-              role: p.role || p.service || p.category || '',
-              duration: p.duration || '',
-              intro: p.intro || p.description || p.desc || '',
-              challenge: p.challenge || '',
-              solution: p.solution || '',
-              outcome: p.outcome || '',
-              images: Array.isArray(p.images) ? p.images : (p.images_json ? JSON.parse(p.images_json) : [])
-            };
-          }).filter((p: Project) => !!p.title);
-
-          if (mappedProjects.length > 0) {
-            localStorage.setItem('hmoni_projects', JSON.stringify(mappedProjects));
-            return mappedProjects;
-          }
+      const res = await fetch(url, { headers: { Accept: "application/json" } });
+      if (!res.ok) continue;
+      const json = await res.json();
+      const rawList = Array.isArray(json)
+        ? json
+        : json.data || json.projects || json.items || [];
+      if (Array.isArray(rawList) && rawList.length > 0) {
+        const mapped = rawList
+          .map((p: Record<string, unknown>, idx: number) => mapRawProject(p, idx))
+          .filter((p) => Boolean(p.title));
+        if (mapped.length > 0) {
+          writeCache("hmoni_projects", mapped);
+          return mapped;
         }
       }
-    } catch (err) {
-      // ignore and try next fallback endpoint
+    } catch {
+      // Try next endpoint
     }
   }
+  return readCache("hmoni_projects", DEFAULT_PROJECTS);
+}
 
-  // Secondary fallback: /api/projects.php
-  const remote = await fetchApi<Project[]>('projects.php');
-  if (remote && Array.isArray(remote) && remote.length > 0) {
-    localStorage.setItem('hmoni_projects', JSON.stringify(remote));
-    return remote;
+export async function getProjectByIdOrSlug(
+  idOrSlug?: string | number | null,
+): Promise<Project> {
+  const all = await getProjects();
+  if (idOrSlug !== undefined && idOrSlug !== null && String(idOrSlug).trim() !== "") {
+    const key = String(idOrSlug).trim();
+    const numKey = Number(key);
+    const found = all.find(
+      (p) =>
+        (Number.isFinite(numKey) && p.id === numKey) ||
+        p.slug === key.toLowerCase(),
+    );
+    if (found) return found;
   }
-
-  // Tertiary fallback: LocalStorage or Default Projects
-  const local = localStorage.getItem('hmoni_projects');
-  return local ? JSON.parse(local) : DEFAULT_PROJECTS;
-}
-
-export async function saveProject(project: Partial<Project>): Promise<boolean> {
-  const res = await fetchApi<any>('projects.php', {
-    method: 'POST',
-    body: JSON.stringify(project),
-  });
-  return !!res;
-}
-
-export async function deleteProject(id: number): Promise<boolean> {
-  const res = await fetchApi<any>(`projects.php?id=${id}`, { method: 'DELETE' });
-  return !!res;
+  return all[0] || DEFAULT_PROJECTS[0];
 }
 
 // -------------------------------------------------------------
 // 3. SERVICES
 // -------------------------------------------------------------
-const MANAGE_SERVICES_API_ENDPOINTS = [
-  '/api/manage-services', // Same-origin proxy (Vercel/Vite rewrite)
-  '/api/manage-services.php', // cPanel / PHP server proxy
-  'https://manage.hmoni.com/api/services',
-];
-
 const DEFAULT_SERVICES: Service[] = [
-  { id: 1, num: '01', title: 'Brand Identity', desc: 'Logo systems, type pairings, color, and visual language that travels across every touchpoint.', tags: ['Logo', 'Type system', 'Guidelines'], delay: '0.05' },
-  { id: 2, num: '02', title: 'Web Design', desc: 'Marketing sites, portfolios, and product pages designed in Figma and ready for development.', tags: ['Landing', 'Portfolio', 'Marketing'], delay: '0.1' },
-  { id: 3, num: '03', title: 'Webflow & Framer', desc: 'Hand-built no-code sites with motion, CMS, and clean structure you can actually maintain.', tags: ['Framer', 'Webflow', 'CMS'], delay: '0.15' },
-  { id: 4, num: '04', title: 'Product UI/UX', desc: 'Dashboards, onboarding flows, and product surfaces — clear, considered, ready for engineering.', tags: ['Dashboard', 'App UI', 'Flows'], delay: '0.2' },
-  { id: 5, num: '05', title: 'Art Direction', desc: 'Visual systems, photography direction, and editorial layouts for brands that need a point of view.', tags: ['Editorial', 'Photography', 'Style'], delay: '0.25' },
-  { id: 6, num: '06', title: 'Front-End Build', desc: 'Pixel-perfect React or Next.js builds, accessible by default and shipped with care.', tags: ['React', 'Next.js', 'Tailwind'], delay: '0.3' }
+  { id: 1, num: "01", title: "Brand Identity", desc: "Logo systems, type pairings, color, and visual language that travels across every touchpoint.", tags: ["Logo", "Type system", "Guidelines"], delay: "0.05" },
+  { id: 2, num: "02", title: "Web Design", desc: "Marketing sites, portfolios, and product pages designed in Figma and ready for development.", tags: ["Landing", "Portfolio", "Marketing"], delay: "0.1" },
+  { id: 3, num: "03", title: "Webflow & Framer", desc: "Hand-built no-code sites with motion, CMS, and clean structure you can actually maintain.", tags: ["Framer", "Webflow", "CMS"], delay: "0.15" },
+  { id: 4, num: "04", title: "Product UI/UX", desc: "Dashboards, onboarding flows, and product surfaces — clear, considered, ready for engineering.", tags: ["Dashboard", "App UI", "Flows"], delay: "0.2" },
+  { id: 5, num: "05", title: "Art Direction", desc: "Visual systems, photography direction, and editorial layouts for brands that need a point of view.", tags: ["Editorial", "Photography", "Style"], delay: "0.25" },
+  { id: 6, num: "06", title: "Front-End Build", desc: "Pixel-perfect React or Next.js builds, accessible by default and shipped with care.", tags: ["React", "Next.js", "Tailwind"], delay: "0.3" },
 ];
 
 export async function getServices(): Promise<Service[]> {
-  for (const url of MANAGE_SERVICES_API_ENDPOINTS) {
+  for (const url of buildEndpoints("services", "services")) {
     try {
-      const res = await fetch(url, {
-        headers: { 'Accept': 'application/json' },
-      });
-      if (res.ok) {
-        const json = await res.json();
-        const rawList = Array.isArray(json)
-          ? json
-          : (json.data || json.services || json.items || []);
-
-        if (Array.isArray(rawList) && rawList.length > 0) {
-          const mappedServices: Service[] = rawList.map((s: any, idx: number) => {
-            const numVal = s.num || s.step_num || String(idx + 1).padStart(2, '0');
-            const tagsArr = Array.isArray(s.tags)
-              ? s.tags
-              : (s.tags_json ? JSON.parse(s.tags_json) : (typeof s.tags === 'string' ? s.tags.split(',').map((t: string) => t.trim()) : []));
+      const res = await fetch(url, { headers: { Accept: "application/json" } });
+      if (!res.ok) continue;
+      const json = await res.json();
+      const rawList = Array.isArray(json)
+        ? json
+        : json.data || json.services || json.items || [];
+      if (Array.isArray(rawList) && rawList.length > 0) {
+        const mapped: Service[] = rawList
+          .map((s: Record<string, unknown>, idx: number) => {
+            const tagsArr = parseArrayField(s.tags, s.tags_json);
             return {
-              id: s.id || idx + 1,
-              num: numVal,
-              title: s.title || s.name || `Service ${idx + 1}`,
-              desc: s.desc || s.description || s.summary || '',
-              tags: tagsArr.length > 0 ? tagsArr : ['Design', 'Development'],
-              delay: s.delay || `${(0.05 * (idx + 1)).toFixed(2)}`,
+              id: Number(s.id) || idx + 1,
+              num: String(s.num || s.step_num || String(idx + 1).padStart(2, "0")),
+              title: String(s.title || s.name || `Service ${idx + 1}`),
+              desc: String(s.desc || s.description || s.summary || ""),
+              tags: tagsArr.length > 0 ? tagsArr : ["Design", "Development"],
+              delay: String(s.delay || `${(0.05 * (idx + 1)).toFixed(2)}`),
             };
-          }).filter((s: Service) => !!s.title);
-
-          if (mappedServices.length > 0) {
-            localStorage.setItem('hmoni_services', JSON.stringify(mappedServices));
-            return mappedServices;
-          }
+          })
+          .filter((s) => Boolean(s.title));
+        if (mapped.length > 0) {
+          writeCache("hmoni_services", mapped);
+          return mapped;
         }
       }
-    } catch (err) {
-      // ignore network/CORS error and try next endpoint
+    } catch {
+      // Try next endpoint
     }
   }
-
-  // Secondary fallback: /api/services.php
-  const remote = await fetchApi<Service[]>('services.php');
-  if (remote && Array.isArray(remote) && remote.length > 0) {
-    localStorage.setItem('hmoni_services', JSON.stringify(remote));
-    return remote;
-  }
-
-  // Tertiary fallback: LocalStorage or DEFAULT_SERVICES
-  const local = localStorage.getItem('hmoni_services');
-  return local ? JSON.parse(local) : DEFAULT_SERVICES;
-}
-
-export async function saveService(service: Partial<Service>): Promise<boolean> {
-  const res = await fetchApi<any>('services.php', {
-    method: 'POST',
-    body: JSON.stringify(service),
-  });
-  return !!res;
-}
-
-export async function deleteService(id: number): Promise<boolean> {
-  const res = await fetchApi<any>(`services.php?id=${id}`, { method: 'DELETE' });
-  return !!res;
+  return readCache("hmoni_services", DEFAULT_SERVICES);
 }
 
 // -------------------------------------------------------------
-// 3.5. PRICING PLANS
+// 4. PRICING PLANS
 // -------------------------------------------------------------
-const MANAGE_PRICING_API_ENDPOINTS = [
-  '/api/manage-pricing', // Same-origin proxy (Vercel/Vite rewrite)
-  '/api/manage-pricing.php', // cPanel / PHP server proxy
-  'https://manage.hmoni.com/api/pricing',
-];
-
 const DEFAULT_PRICING_PLANS: PricingPlan[] = [
   {
     id: 1,
-    name: 'Starter',
-    title: 'Starter',
-    plan_key: 'starter',
-    price: '$1,200',
-    billing_period: '/monthly',
-    description: 'A solid digital foundation focused on clarity, usability, and performance essentials.',
-    badge: '',
+    name: "Starter",
+    title: "Starter",
+    plan_key: "starter",
+    price: "$1,200",
+    billing_period: "/monthly",
+    description: "A solid digital foundation focused on clarity, usability, and performance essentials.",
+    badge: "",
     is_popular: false,
-    button_text: 'Get Started',
-    button_link: '#contact',
+    button_text: "Get Started",
+    button_link: "/contact",
     features: [
-      'Digital strategy setup',
-      'Digital audit & Insights',
-      'Positioning & Messaging',
-      'SEO & Technical setup',
-      'Analytics tracking',
+      "Digital strategy setup",
+      "Digital audit & Insights",
+      "Positioning & Messaging",
+      "SEO & Technical setup",
+      "Analytics tracking",
     ],
   },
   {
     id: 2,
-    name: 'Growth',
-    title: 'Growth',
-    plan_key: 'growth',
-    price: '$2,800',
-    billing_period: '/monthly',
-    description: 'A performance-driven plan to accelerate acquisition and conversion.',
-    badge: 'MOST POPULAR',
+    name: "Growth",
+    title: "Growth",
+    plan_key: "growth",
+    price: "$2,800",
+    billing_period: "/monthly",
+    description: "A performance-driven plan to accelerate acquisition and conversion.",
+    badge: "MOST POPULAR",
     is_popular: true,
-    button_text: 'Choose Growth',
-    button_link: '#contact',
+    button_text: "Choose Growth",
+    button_link: "/contact",
     features: [
-      'Growth strategy',
-      'Conversion optimization',
-      'SEO & Content performance',
-      'Campaign setup & Reporting',
-      'Advance analytics tracking',
+      "Growth strategy",
+      "Conversion optimization",
+      "SEO & Content performance",
+      "Campaign setup & Reporting",
+      "Advance analytics tracking",
     ],
   },
   {
     id: 3,
-    name: 'Scale',
-    title: 'Scale',
-    plan_key: 'scale',
-    price: '$3,600',
-    billing_period: '/monthly',
-    description: 'A long-term digital partnership for sustainable growth at scale.',
-    badge: '',
+    name: "Scale",
+    title: "Scale",
+    plan_key: "scale",
+    price: "$3,600",
+    billing_period: "/monthly",
+    description: "A long-term digital partnership for sustainable growth at scale.",
+    badge: "",
     is_popular: false,
-    button_text: 'Scale Your Business',
-    button_link: '#contact',
+    button_text: "Scale Your Business",
+    button_link: "/contact",
     features: [
-      'Full strategy & execution',
-      'Dedicated success manager',
-      'Advanced SEO & content',
-      'Multi-channel campaigns',
-      'Custom reporting & insights',
+      "Full strategy & execution",
+      "Dedicated success manager",
+      "Advanced SEO & content",
+      "Multi-channel campaigns",
+      "Custom reporting & insights",
     ],
   },
 ];
 
 export async function getPricingPlans(): Promise<PricingPlan[]> {
-  for (const url of MANAGE_PRICING_API_ENDPOINTS) {
+  for (const url of buildEndpoints("pricing", "pricing")) {
     try {
-      const res = await fetch(url, {
-        headers: { Accept: 'application/json' },
-      });
-      if (res.ok) {
-        const json = await res.json();
-        const rawList = Array.isArray(json)
-          ? json
-          : json.data || json.plans || json.pricing || [];
-
-        if (Array.isArray(rawList) && rawList.length > 0) {
-          const mappedPlans: PricingPlan[] = rawList
-            .map((p: any, idx: number) => {
-              let featuresArr: string[] = [];
-              if (Array.isArray(p.features)) {
-                featuresArr = p.features;
-              } else if (p.features_json) {
-                try {
-                  featuresArr = JSON.parse(p.features_json);
-                } catch {}
-              } else if (typeof p.features === 'string') {
-                featuresArr = p.features
-                  .split('\n')
-                  .map((f: string) => f.trim())
-                  .filter(Boolean);
-              }
-
-              const isPop =
-                p.is_popular === true ||
-                p.is_popular === 1 ||
-                (p.badge && p.badge.toLowerCase().includes('popular'));
-
-              return {
-                id: p.id || idx + 1,
-                name: p.name || p.title || `Plan ${idx + 1}`,
-                title: p.title || p.name || `Plan ${idx + 1}`,
-                plan_key:
-                  p.plan_key ||
-                  p.key ||
-                  (p.title || '').toLowerCase() ||
-                  `plan-${idx + 1}`,
-                price: p.price || `$${p.price_numeric || '1,200'}`,
-                price_numeric: p.price_numeric || '',
-                billing_period: p.billing_period || '/monthly',
-                description: p.description || p.desc || '',
-                badge: p.badge || (isPop ? 'MOST POPULAR' : ''),
-                is_popular: isPop,
-                button_text: p.button_text
-                  ? p.button_text.replace(/[^\x20-\x7E]/g, '').trim()
-                  : 'Get Started',
-                button_link: p.button_link || '#contact',
-                features:
-                  featuresArr.length > 0
-                    ? featuresArr
-                    : ['Digital strategy setup', 'SEO & Technical setup'],
-              };
-            })
-            .filter((p: PricingPlan) => !!p.title);
-
-          if (mappedPlans.length > 0) {
-            localStorage.setItem(
-              'hmoni_pricing_plans',
-              JSON.stringify(mappedPlans)
-            );
-            return mappedPlans;
-          }
+      const res = await fetch(url, { headers: { Accept: "application/json" } });
+      if (!res.ok) continue;
+      const json = await res.json();
+      const rawList = Array.isArray(json)
+        ? json
+        : json.data || json.plans || json.pricing || [];
+      if (Array.isArray(rawList) && rawList.length > 0) {
+        const mapped: PricingPlan[] = rawList
+          .map((p: Record<string, unknown>, idx: number) => {
+            let featuresArr: string[] = [];
+            if (Array.isArray(p.features)) {
+              featuresArr = p.features.map(String);
+            } else if (typeof p.features_json === "string") {
+              featuresArr = parseArrayField(undefined, p.features_json);
+            } else if (typeof p.features === "string") {
+              featuresArr = p.features
+                .split("\n")
+                .map((f) => f.trim())
+                .filter(Boolean);
+            }
+            const badgeStr = String(p.badge || "");
+            const isPop =
+              p.is_popular === true ||
+              p.is_popular === 1 ||
+              badgeStr.toLowerCase().includes("popular");
+            const title = String(p.title || p.name || `Plan ${idx + 1}`);
+            return {
+              id: Number(p.id) || idx + 1,
+              name: String(p.name || title),
+              title,
+              plan_key: String(p.plan_key || p.key || title.toLowerCase()),
+              price: String(p.price || `$${p.price_numeric || "1,200"}`),
+              price_numeric: String(p.price_numeric || ""),
+              billing_period: String(p.billing_period || "/monthly"),
+              description: String(p.description || p.desc || ""),
+              badge: badgeStr || (isPop ? "MOST POPULAR" : ""),
+              is_popular: isPop,
+              button_text: p.button_text
+                ? String(p.button_text).replace(/[^\x20-\x7E]/g, "").trim()
+                : "Get Started",
+              button_link: String(p.button_link || "/contact"),
+              features:
+                featuresArr.length > 0
+                  ? featuresArr
+                  : ["Digital strategy setup", "SEO & Technical setup"],
+            };
+          })
+          .filter((p) => Boolean(p.title));
+        if (mapped.length > 0) {
+          writeCache("hmoni_pricing_plans", mapped);
+          return mapped;
         }
       }
-    } catch (err) {
-      // ignore network/CORS error and try next endpoint
+    } catch {
+      // Try next endpoint
     }
   }
-
-  // Secondary fallback: /api/pricing.php
-  const remote = await fetchApi<PricingPlan[]>('pricing.php');
-  if (remote && Array.isArray(remote) && remote.length > 0) {
-    localStorage.setItem('hmoni_pricing_plans', JSON.stringify(remote));
-    return remote;
-  }
-
-  // Tertiary fallback: LocalStorage or DEFAULT_PRICING_PLANS
-  const local = localStorage.getItem('hmoni_pricing_plans');
-  return local ? JSON.parse(local) : DEFAULT_PRICING_PLANS;
+  return readCache("hmoni_pricing_plans", DEFAULT_PRICING_PLANS);
 }
 
 // -------------------------------------------------------------
-// 4. PROCESS PHILOSOPHY
+// 5. PROCESS PHILOSOPHY
 // -------------------------------------------------------------
-const MANAGE_PROCESS_API_ENDPOINTS = [
-  '/api/manage-process', // Same-origin proxy (Vercel/Vite rewrite)
-  '/api/manage-process.php', // cPanel / PHP server proxy
-  'https://manage.hmoni.com/api/process',
-];
-
-const MANAGE_FAQS_API_ENDPOINTS = [
-  '/api/manage-faqs',
-  '/api/manage-faqs.php',
-  'https://manage.hmoni.com/api/faqs',
-];
-
-const MANAGE_TESTIMONIALS_API_ENDPOINTS = [
-  '/api/manage-testimonials',
-  '/api/manage-testimonials.php',
-  'https://manage.hmoni.com/api/testimonials',
-];
-
-const MANAGE_EXPERIENCE_API_ENDPOINTS = [
-  '/api/manage-experiences',
-  '/api/manage-experiences.php',
-  'https://manage.hmoni.com/api/experiences',
-];
-
-const MANAGE_TECHSTACK_API_ENDPOINTS = [
-  '/api/manage-techstack',
-  '/api/manage-techstack.php',
-  'https://manage.hmoni.com/api/techstack',
-];
-
 const DEFAULT_PROCESS: ProcessStep[] = [
-  { id: 1, step_num: '01', step_number: 1, title: 'Discovery & Alignment', desc: 'We start by uncovering the core business goals, target audience, and competitive edge.', tags: ['Strategy', 'Audit', 'Goals'], img: 'sec-4-process-10.png', delay: '0.05' },
-  { id: 2, step_num: '02', step_number: 2, title: 'Architecture & UX', desc: 'Building wireframes, content hierarchy, and intuitive user journeys.', tags: ['Wireframe', 'UX Research', 'Flows'], img: 'sec-4-process-12.png', delay: '0.15' },
-  { id: 3, step_num: '03', step_number: 3, title: 'Visual Direction & UI', desc: 'Crafting elevated UI components, micro-animations, and visual systems.', tags: ['Figma', 'Design System', 'Motion'], img: 'sec-4-process-11.png', delay: '0.25' },
-  { id: 4, step_num: '04', step_number: 4, title: 'Production Build & Launch', desc: 'Developing clean React/Next.js code, performing QA tests, and shipping to live production.', tags: ['React', 'Testing', 'Vercel'], img: 'sec-4-process-10.png', delay: '0.35' }
+  { id: 1, step_num: "01", step_number: 1, title: "Discovery & Alignment", desc: "Uncovering core business goals, user needs, and architectural direction.", tags: ["Strategy", "Audit", "Goals"], img: "/assets/imgs/pages/img-138.webp", delay: "0.05" },
+  { id: 2, step_num: "02", step_number: 2, title: "Architecture & UX", desc: "Building wireframes, content hierarchy, and intuitive user journeys.", tags: ["Wireframe", "UX Research", "Flows"], img: "/assets/imgs/pages/img-139.webp", delay: "0.15" },
+  { id: 3, step_num: "03", step_number: 3, title: "Visual Direction & UI", desc: "Crafting elevated UI components, micro-animations, and visual systems.", tags: ["Figma", "Design System", "Motion"], img: "/assets/imgs/pages/img-140.webp", delay: "0.25" },
+  { id: 4, step_num: "04", step_number: 4, title: "Production Build & Launch", desc: "Developing clean React/Next.js code, performing QA tests, and shipping to production.", tags: ["React", "Testing", "Deploy"], img: "/assets/imgs/pages/img-141.webp", delay: "0.35" },
 ];
 
 export async function getProcessSteps(): Promise<ProcessStep[]> {
-  for (const url of MANAGE_PROCESS_API_ENDPOINTS) {
+  for (const url of buildEndpoints("process", "process")) {
     try {
-      const res = await fetch(url, {
-        headers: { Accept: 'application/json' },
-      });
-      if (res.ok) {
-        const json = await res.json();
-        const rawList = Array.isArray(json)
-          ? json
-          : json.data || json.process || json.steps || [];
-
-        if (Array.isArray(rawList) && rawList.length > 0) {
-          const mappedSteps: ProcessStep[] = rawList
-            .map((p: any, idx: number) => {
-              const numVal =
-                p.step_number || p.step_num || String(idx + 1).padStart(2, '0');
-              const defaultImgs = [
-                'sec-4-process-10.png',
-                'sec-4-process-12.png',
-                'sec-4-process-11.png',
-              ];
-              const imgVal =
-                p.img || p.image || p.image_url || defaultImgs[idx % defaultImgs.length];
-
-              return {
-                id: p.id || idx + 1,
-                step_num: String(numVal).padStart(2, '0'),
-                step_number: numVal,
-                title: p.title || p.name || `Step ${idx + 1}`,
-                desc: p.desc || p.description || p.summary || '',
-                description: p.description || p.desc || '',
-                icon: p.icon || '',
-                image_url: p.image_url || '',
-                img: imgVal,
-                tags: Array.isArray(p.tags) ? p.tags : [],
-                delay: p.delay || `${(0.05 + idx * 0.1).toFixed(2)}`,
-              };
-            })
-            .filter((p: ProcessStep) => !!p.title);
-
-          if (mappedSteps.length > 0) {
-            localStorage.setItem(
-              'hmoni_process',
-              JSON.stringify(mappedSteps)
+      const res = await fetch(url, { headers: { Accept: "application/json" } });
+      if (!res.ok) continue;
+      const json = await res.json();
+      const rawList = Array.isArray(json)
+        ? json
+        : json.data || json.process || json.steps || [];
+      if (Array.isArray(rawList) && rawList.length > 0) {
+        const defaultImgs = [
+          "/assets/imgs/pages/img-138.webp",
+          "/assets/imgs/pages/img-139.webp",
+          "/assets/imgs/pages/img-140.webp",
+          "/assets/imgs/pages/img-141.webp",
+        ];
+        const mapped: ProcessStep[] = rawList
+          .map((p: Record<string, unknown>, idx: number) => {
+            const numVal = String(
+              p.step_number || p.step_num || String(idx + 1).padStart(2, "0"),
             );
-            return mappedSteps;
-          }
+            const imgVal = String(
+              p.img || p.image || p.image_url || defaultImgs[idx % defaultImgs.length],
+            );
+            const desc = String(p.desc || p.description || p.summary || "");
+            return {
+              id: Number(p.id) || idx + 1,
+              step_num: numVal.padStart(2, "0"),
+              step_number: numVal,
+              title: String(p.title || p.name || `Step ${idx + 1}`),
+              desc,
+              description: desc,
+              icon: String(p.icon || ""),
+              image_url: String(p.image_url || ""),
+              img: imgVal,
+              tags: parseArrayField(p.tags, p.tags_json),
+              delay: String(p.delay || `${(0.05 + idx * 0.1).toFixed(2)}`),
+            };
+          })
+          .filter((p) => Boolean(p.title));
+        if (mapped.length > 0) {
+          writeCache("hmoni_process", mapped);
+          return mapped;
         }
       }
-    } catch (err) {
-      // ignore network/CORS error and try next endpoint
+    } catch {
+      // Try next endpoint
     }
   }
-
-  // Secondary fallback: /api/process.php
-  const remote = await fetchApi<ProcessStep[]>('process.php');
-  if (remote && Array.isArray(remote) && remote.length > 0) {
-    localStorage.setItem('hmoni_process', JSON.stringify(remote));
-    return remote;
-  }
-
-  // Tertiary fallback: LocalStorage or DEFAULT_PROCESS
-  const local = localStorage.getItem('hmoni_process');
-  return local ? JSON.parse(local) : DEFAULT_PROCESS;
-}
-
-export async function saveProcessStep(step: Partial<ProcessStep>): Promise<boolean> {
-  const res = await fetchApi<any>('process.php', {
-    method: 'POST',
-    body: JSON.stringify(step),
-  });
-  return !!res;
-}
-
-export async function deleteProcessStep(id: number): Promise<boolean> {
-  const res = await fetchApi<any>(`process.php?id=${id}`, { method: 'DELETE' });
-  return !!res;
+  return readCache("hmoni_process", DEFAULT_PROCESS);
 }
 
 // -------------------------------------------------------------
-// 5. TESTIMONIALS
+// 6. TESTIMONIALS
 // -------------------------------------------------------------
 const DEFAULT_TESTIMONIALS: Testimonial[] = [
-  { id: 1, author: 'Alexander Wright', role: 'Founder & CEO', company: 'Obsidian Group', content: 'H Moni delivered an exceptional digital platform that elevated our entire brand identity.', avatar: '/assets/imgs/template/avatar/avatar-10.webp', stars: 5 },
-  { id: 2, author: 'Elena Rostova', role: 'Design Director', company: 'Kyoto Wellness Retreat', content: 'The attention to typography, micro-interactions, and responsive layout is world-class.', avatar: '/assets/imgs/template/avatar/avatar-11.webp', stars: 5 }
+  {
+    id: 1,
+    author: "Alexander Wright",
+    role: "Founder & CEO",
+    company: "Obsidian Group",
+    content:
+      "H Moni delivered an exceptional digital platform that elevated our entire brand identity. Precision and speed in execution!",
+    avatar: "/assets/imgs/template/avatar/avatar-6.webp",
+    stars: 5,
+  },
+  {
+    id: 2,
+    author: "Elena Rostova",
+    role: "Design Director",
+    company: "Kyoto Wellness Retreat",
+    content:
+      "The attention to typography, micro-interactions, and responsive layout is world-class. Highly recommended!",
+    avatar: "/assets/imgs/template/avatar/avatar-7.webp",
+    stars: 5,
+  },
+  {
+    id: 3,
+    author: "Marcus Vance",
+    role: "VP of Product",
+    company: "Studio Kinetic",
+    content:
+      "A rare combination of technical expertise and artistic vision. From Figma prototypes to production React code, everything shipped seamlessly.",
+    avatar: "/assets/imgs/template/avatar/avatar-8.webp",
+    stars: 5,
+  },
 ];
 
 export async function getTestimonials(): Promise<Testimonial[]> {
-  for (const url of MANAGE_TESTIMONIALS_API_ENDPOINTS) {
+  for (const url of buildEndpoints("testimonials", "testimonials")) {
     try {
-      const res = await fetch(url, { headers: { Accept: 'application/json' } });
-      if (res.ok) {
-        const json = await res.json();
-        const rawList = Array.isArray(json) ? json : json.data || json.testimonials || json.items || [];
-        if (Array.isArray(rawList) && rawList.length > 0) {
-          const mapped: Testimonial[] = rawList.map((t: any, idx: number) => ({
-            id: t.id || idx + 1,
-            author: t.author || t.client_name || t.name || `Client ${idx + 1}`,
-            role: t.role || t.position || t.designation || 'Client',
-            company: t.company || t.client_title || '',
-            content: t.content || t.comment || t.quote || t.description || '',
-            avatar: t.avatar || t.image || t.avatar_url || `/assets/imgs/template/avatar/avatar-${10 + (idx % 5)}.webp`,
-            stars: Number(t.stars || t.rating || 5),
-          })).filter((t: Testimonial) => !!t.content);
-
-          if (mapped.length > 0) {
-            localStorage.setItem('hmoni_testimonials', JSON.stringify(mapped));
-            return mapped;
-          }
+      const res = await fetch(url, { headers: { Accept: "application/json" } });
+      if (!res.ok) continue;
+      const json = await res.json();
+      const rawList = Array.isArray(json)
+        ? json
+        : json.data || json.testimonials || json.items || [];
+      if (Array.isArray(rawList) && rawList.length > 0) {
+        const mapped: Testimonial[] = rawList
+          .map((t: Record<string, unknown>, idx: number) => ({
+            id: Number(t.id) || idx + 1,
+            author: String(t.author || t.client_name || t.name || `Client ${idx + 1}`),
+            role: String(t.role || t.position || t.designation || "Client"),
+            company: String(t.company || t.client_title || ""),
+            content: String(t.content || t.comment || t.quote || t.description || ""),
+            avatar: String(
+              t.avatar ||
+                t.image ||
+                t.avatar_url ||
+                `/assets/imgs/template/avatar/avatar-${6 + (idx % 3)}.webp`,
+            ),
+            stars: Math.min(5, Math.max(1, Number(t.stars || t.rating || 5))),
+          }))
+          .filter((t) => Boolean(t.content));
+        if (mapped.length > 0) {
+          writeCache("hmoni_testimonials", mapped);
+          return mapped;
         }
       }
     } catch {
-      // try next endpoint
+      // Try next endpoint
     }
   }
-
-  // Secondary fallback: PHP proxy
-  const remote = await fetchApi<Testimonial[]>('testimonials.php');
-  if (remote && Array.isArray(remote) && remote.length > 0) {
-    localStorage.setItem('hmoni_testimonials', JSON.stringify(remote));
-    return remote;
-  }
-
-  const local = localStorage.getItem('hmoni_testimonials');
-  return local ? JSON.parse(local) : DEFAULT_TESTIMONIALS;
-}
-
-export async function saveTestimonial(t: Partial<Testimonial>): Promise<boolean> {
-  const res = await fetchApi<any>('testimonials.php', {
-    method: 'POST',
-    body: JSON.stringify(t),
-  });
-  return !!res;
-}
-
-export async function deleteTestimonial(id: number): Promise<boolean> {
-  const res = await fetchApi<any>(`testimonials.php?id=${id}`, { method: 'DELETE' });
-  return !!res;
+  return readCache("hmoni_testimonials", DEFAULT_TESTIMONIALS);
 }
 
 // -------------------------------------------------------------
-// 6. FAQS
+// 7. FAQS
 // -------------------------------------------------------------
 const DEFAULT_FAQS: FaqItem[] = [
-  { id: 1, question: 'What services do you provide?', answer: 'We offer full-stack web development, UI/UX design, and custom React/Next.js applications.', category: 'Services' },
-  { id: 2, question: 'How long does a typical project take?', answer: 'Design projects take 1-2 weeks. Custom web apps take 3-6 weeks.', category: 'Timeline' }
+  {
+    id: 1,
+    question: "How long does a typical project take?",
+    answer:
+      "Focused design or landing page sprints take 1–2 weeks, while full custom web applications and design systems typically take 3–6 weeks with clear weekly milestones.",
+    category: "Timeline",
+  },
+  {
+    id: 2,
+    question: "What does the collaboration process look like?",
+    answer:
+      "I start with a kickoff call to align on goals, then move into structured sprints with async updates and weekly reviews so you always know what is shipping next.",
+    category: "Process",
+  },
+  {
+    id: 3,
+    question: "Who will be my main point of contact?",
+    answer:
+      "You work directly with me from discovery through launch — no account managers, no handoff gaps, and fast turnaround.",
+    category: "General",
+  },
+  {
+    id: 4,
+    question: "What is included in the final delivery?",
+    answer:
+      "You receive production-ready source code, Figma design systems, deployment setup, documentation, and post-launch support.",
+    category: "Delivery",
+  },
 ];
 
 export async function getFaqs(): Promise<FaqItem[]> {
-  for (const url of MANAGE_FAQS_API_ENDPOINTS) {
+  for (const url of buildEndpoints("faqs", "faqs")) {
     try {
-      const res = await fetch(url, { headers: { Accept: 'application/json' } });
-      if (res.ok) {
-        const json = await res.json();
-        const rawList = Array.isArray(json) ? json : json.data || json.faqs || json.items || [];
-        if (Array.isArray(rawList) && rawList.length > 0) {
-          const mappedFaqs: FaqItem[] = rawList
-            .map((f: any, idx: number) => {
-              return {
-                id: f.id || idx + 1,
-                question: f.question || f.q || `Question ${idx + 1}`,
-                answer: f.answer || f.a || '',
-                category: f.category || f.type || 'General',
-              };
-            })
-            .filter((f: FaqItem) => !!f.question);
-          if (mappedFaqs.length > 0) {
-            localStorage.setItem('hmoni_faqs', JSON.stringify(mappedFaqs));
-            return mappedFaqs;
-          }
+      const res = await fetch(url, { headers: { Accept: "application/json" } });
+      if (!res.ok) continue;
+      const json = await res.json();
+      const rawList = Array.isArray(json)
+        ? json
+        : json.data || json.faqs || json.items || [];
+      if (Array.isArray(rawList) && rawList.length > 0) {
+        const mapped: FaqItem[] = rawList
+          .map((f: Record<string, unknown>, idx: number) => ({
+            id: Number(f.id) || idx + 1,
+            question: String(f.question || f.q || `Question ${idx + 1}`),
+            answer: String(f.answer || f.a || ""),
+            category: String(f.category || f.type || "General"),
+          }))
+          .filter((f) => Boolean(f.question));
+        if (mapped.length > 0) {
+          writeCache("hmoni_faqs", mapped);
+          return mapped;
         }
       }
-    } catch (err) {
-      // ignore and try next endpoint
+    } catch {
+      // Try next endpoint
     }
   }
-
-  // Secondary fallback: PHP proxy
-  const remote = await fetchApi<FaqItem[]>('faqs.php');
-  if (remote && Array.isArray(remote)) {
-    localStorage.setItem('hmoni_faqs', JSON.stringify(remote));
-    return remote;
-  }
-
-  // Tertiary fallback: LocalStorage or defaults
-  const local = localStorage.getItem('hmoni_faqs');
-  return local ? JSON.parse(local) : DEFAULT_FAQS;
-}
-
-export async function saveFaq(faq: Partial<FaqItem>): Promise<boolean> {
-  const res = await fetchApi<any>('faqs.php', {
-    method: 'POST',
-    body: JSON.stringify(faq),
-  });
-  return !!res;
-}
-
-export async function deleteFaq(id: number): Promise<boolean> {
-  const res = await fetchApi<any>(`faqs.php?id=${id}`, { method: 'DELETE' });
-  return !!res;
+  return readCache("hmoni_faqs", DEFAULT_FAQS);
 }
 
 // -------------------------------------------------------------
-// 7. SOCIAL LINKS
+// 8. SOCIAL LINKS
 // -------------------------------------------------------------
 const DEFAULT_SOCIALS: SocialLink[] = [
-  { id: 1, platform: 'Twitter', url: 'https://twitter.com/hmoni', handle: '@hmoni' },
-  { id: 2, platform: 'LinkedIn', url: 'https://linkedin.com/in/hmoni', handle: 'H Moni' },
-  { id: 3, platform: 'GitHub', url: 'https://github.com/hmoni', handle: '@hmoni' }
-];
-
-const MANAGE_SOCIALS_API_ENDPOINTS = [
-  '/api/manage-socials', // Same-origin proxy (Vite/Vercel rewrite)
-  '/api/manage-socials.php', // cPanel / PHP server proxy
-  'https://manage.hmoni.com/api/socials',
+  { id: 1, platform: "Twitter", url: "https://twitter.com/hmoni", handle: "@hmoni" },
+  { id: 2, platform: "LinkedIn", url: "https://linkedin.com/in/hmoni", handle: "H Moni" },
+  { id: 3, platform: "GitHub", url: "https://github.com/hmoni75", handle: "@hmoni75" },
 ];
 
 export async function getSocials(): Promise<SocialLink[]> {
-  // Try managed endpoints first
-  for (const url of MANAGE_SOCIALS_API_ENDPOINTS) {
+  for (const url of buildEndpoints("socials", "socials")) {
     try {
-      const res = await fetch(url, { headers: { Accept: 'application/json' } });
-      if (res.ok) {
-        const json = await res.json();
-        const rawList = Array.isArray(json) ? json : json.data || json.socials || json.items || [];
-        if (Array.isArray(rawList) && rawList.length > 0) {
-          const mappedSocials: SocialLink[] = rawList.map((s: any, idx: number) => ({
-            id: s.id || idx + 1,
-            platform: s.platform || s.label || s.name || `Social ${idx + 1}`,
-            url: s.url || s.href || s.link || '#',
-            handle: s.handle || s.username || ''
-          })).filter((s) => !!s.platform && !!s.url);
-          if (mappedSocials.length > 0) {
-            localStorage.setItem('hmoni_socials', JSON.stringify(mappedSocials));
-            return mappedSocials;
-          }
+      const res = await fetch(url, { headers: { Accept: "application/json" } });
+      if (!res.ok) continue;
+      const json = await res.json();
+      const rawList = Array.isArray(json)
+        ? json
+        : json.data || json.socials || json.items || [];
+      if (Array.isArray(rawList) && rawList.length > 0) {
+        const mapped: SocialLink[] = rawList
+          .map((s: Record<string, unknown>, idx: number) => ({
+            id: Number(s.id) || idx + 1,
+            platform: String(s.platform || s.label || s.name || `Social ${idx + 1}`),
+            url: String(s.url || s.href || s.link || "#"),
+            handle: String(s.handle || s.username || ""),
+          }))
+          .filter((s) => Boolean(s.platform && s.url));
+        if (mapped.length > 0) {
+          writeCache("hmoni_socials", mapped);
+          return mapped;
         }
       }
-    } catch (err) {
-      // ignore error and continue
+    } catch {
+      // Try next endpoint
     }
   }
-  // Secondary fallback: PHP proxy
-  const remote = await fetchApi<SocialLink[]>('socials.php');
-  if (remote && Array.isArray(remote)) {
-    localStorage.setItem('hmoni_socials', JSON.stringify(remote));
-    return remote;
-  }
-  const local = localStorage.getItem('hmoni_socials');
-  return local ? JSON.parse(local) : DEFAULT_SOCIALS;
-}
-
-export async function saveSocial(social: Partial<SocialLink>): Promise<boolean> {
-  const res = await fetchApi<any>('socials.php', {
-    method: 'POST',
-    body: JSON.stringify(social),
-  });
-  return !!res;
-}
-
-export async function deleteSocial(id: number): Promise<boolean> {
-  const res = await fetchApi<any>(`socials.php?id=${id}`, { method: 'DELETE' });
-  return !!res;
+  return readCache("hmoni_socials", DEFAULT_SOCIALS);
 }
 
 // -------------------------------------------------------------
-// 8. EXPERIENCE / CAREER TIMELINE
+// 9. EXPERIENCE / CAREER TIMELINE
 // -------------------------------------------------------------
 const DEFAULT_EXPERIENCE: ExperienceItem[] = [
-  { id: 1, period: '2022 — Present', role: 'Lead Full-Stack Engineer & Designer', company: 'H Moni Digital Studio', description: 'Leading digital product design, web engineering, and client projects.' },
-  { id: 2, period: '2020 — 2022', role: 'Senior UI/UX Specialist', company: 'IT Incubation Center KUET', description: 'Designed incubator SaaS tools and mentored startup tech teams.' }
+  {
+    id: 1,
+    period: "2022 — Present",
+    role: "Lead Full-Stack Engineer & Product Designer",
+    company: "H Moni Digital Studio",
+    description: "Leading digital product design, web engineering, and client architecture.",
+  },
+  {
+    id: 2,
+    period: "2020 — 2022",
+    role: "Senior UI/UX Specialist",
+    company: "IT Incubation Center KUET",
+    description: "Designed SaaS platforms, design systems, and mentored startup product teams.",
+  },
 ];
 
 export async function getExperience(): Promise<ExperienceItem[]> {
-  for (const url of MANAGE_EXPERIENCE_API_ENDPOINTS) {
+  for (const url of buildEndpoints("experiences", "experiences")) {
     try {
-      const res = await fetch(url, { headers: { Accept: 'application/json' } });
-      if (res.ok) {
-        const json = await res.json();
-        const rawList = Array.isArray(json) ? json : json.data || json.experiences || json.items || [];
-        if (Array.isArray(rawList) && rawList.length > 0) {
-          const mapped: ExperienceItem[] = rawList.map((e: any, idx: number) => ({
-            id: e.id || idx + 1,
-            period: e.period || (e.start_date && e.end_date ? `${e.start_date} — ${e.end_date}` : (e.duration || '2022 — Present')),
-            role: e.role || e.position || e.title || `Role ${idx + 1}`,
-            company: e.company || e.organization || '',
-            description: e.description || e.details || '',
-          }));
-
-          if (mapped.length > 0) {
-            localStorage.setItem('hmoni_experience', JSON.stringify(mapped));
-            return mapped;
-          }
+      const res = await fetch(url, { headers: { Accept: "application/json" } });
+      if (!res.ok) continue;
+      const json = await res.json();
+      const rawList = Array.isArray(json)
+        ? json
+        : json.data || json.experiences || json.items || [];
+      if (Array.isArray(rawList) && rawList.length > 0) {
+        const mapped: ExperienceItem[] = rawList.map(
+          (e: Record<string, unknown>, idx: number) => ({
+            id: Number(e.id) || idx + 1,
+            period: String(
+              e.period ||
+                (e.start_date && e.end_date
+                  ? `${e.start_date} — ${e.end_date}`
+                  : e.duration || "2022 — Present"),
+            ),
+            role: String(e.role || e.position || e.title || `Role ${idx + 1}`),
+            company: String(e.company || e.organization || ""),
+            description: String(e.description || e.details || ""),
+          }),
+        );
+        if (mapped.length > 0) {
+          writeCache("hmoni_experience", mapped);
+          return mapped;
         }
       }
     } catch {
-      // try next endpoint
+      // Try next endpoint
     }
   }
-
-  // Secondary fallback: PHP proxy
-  const remote = await fetchApi<ExperienceItem[]>('experience.php');
-  if (remote && Array.isArray(remote) && remote.length > 0) {
-    localStorage.setItem('hmoni_experience', JSON.stringify(remote));
-    return remote;
-  }
-
-  const local = localStorage.getItem('hmoni_experience');
-  return local ? JSON.parse(local) : DEFAULT_EXPERIENCE;
-}
-
-export async function saveExperience(exp: Partial<ExperienceItem>): Promise<boolean> {
-  const res = await fetchApi<any>('experience.php', {
-    method: 'POST',
-    body: JSON.stringify(exp),
-  });
-  return !!res;
-}
-
-export async function deleteExperience(id: number): Promise<boolean> {
-  const res = await fetchApi<any>(`experience.php?id=${id}`, { method: 'DELETE' });
-  return !!res;
+  return readCache("hmoni_experience", DEFAULT_EXPERIENCE);
 }
 
 // -------------------------------------------------------------
-// 9. STATS / HAPPY CUSTOMERS
+// 10. STATS & ODOMETER COUNTERS
 // -------------------------------------------------------------
 const DEFAULT_STATS: StatItem[] = [
-  { id: 1, stat_key: 'happy_clients', label: 'Happy Global Clients', number_value: '120', suffix: '+' },
-  { id: 2, stat_key: 'completed_projects', label: 'Completed Projects', number_value: '300', suffix: '+' },
-  { id: 3, stat_key: 'experience_years', label: 'Years of Experience', number_value: '6', suffix: '+' },
-  { id: 4, stat_key: 'awards_won', label: 'Design & Tech Recognition', number_value: '15', suffix: '+' }
+  { id: 1, stat_key: "happy_clients", label: "Happy Global Clients", number_value: "120", suffix: "+" },
+  { id: 2, stat_key: "completed_projects", label: "Completed Projects", number_value: "300", suffix: "+" },
+  { id: 3, stat_key: "experience_years", label: "Years of Experience", number_value: "6", suffix: "+" },
+  { id: 4, stat_key: "awards_won", label: "Design & Tech Recognition", number_value: "15", suffix: "+" },
 ];
 
 export async function getStats(): Promise<StatItem[]> {
-  const remote = await fetchApi<StatItem[]>('stats.php');
-  if (remote && Array.isArray(remote)) {
-    localStorage.setItem('hmoni_stats', JSON.stringify(remote));
-    return remote;
-  }
-  const local = localStorage.getItem('hmoni_stats');
-  return local ? JSON.parse(local) : DEFAULT_STATS;
-}
-
-export async function saveStat(stat: Partial<StatItem>): Promise<boolean> {
-  const res = await fetchApi<any>('stats.php', {
-    method: 'POST',
-    body: JSON.stringify(stat),
-  });
-  return !!res;
-}
-
-export async function deleteStat(id: number): Promise<boolean> {
-  const res = await fetchApi<any>(`stats.php?id=${id}`, { method: 'DELETE' });
-  return !!res;
-}
-
-// -------------------------------------------------------------
-// 10. TECH STACK & TOOLS
-// -------------------------------------------------------------
-const DEFAULT_TECH_STACK: TechStackItem[] = [
-  { id: 1, name: 'React & Next.js', category: 'Development', icon_url: '/assets/imgs/icons/tech-react.svg', proficiency: 'Expert' },
-  { id: 2, name: 'TypeScript', category: 'Development', icon_url: '/assets/imgs/icons/tech-ts.svg', proficiency: 'Expert' },
-  { id: 3, name: 'Tailwind CSS', category: 'Styling', icon_url: '/assets/imgs/icons/tech-css.svg', proficiency: 'Expert' },
-  { id: 4, name: 'Figma', category: 'UI/UX Design', icon_url: '/assets/imgs/icons/tech-figma.svg', proficiency: 'Expert' }
-];
-
-export async function getTechStack(): Promise<TechStackItem[]> {
-  for (const url of MANAGE_TECHSTACK_API_ENDPOINTS) {
+  for (const url of buildEndpoints("stats", "stats")) {
     try {
-      const res = await fetch(url, { headers: { Accept: 'application/json' } });
-      if (res.ok) {
-        const json = await res.json();
-        const rawList = Array.isArray(json) ? json : json.data || json.techstack || json.items || [];
-        if (Array.isArray(rawList) && rawList.length > 0) {
-          const mapped: TechStackItem[] = rawList.map((t: any, idx: number) => ({
-            id: t.id || idx + 1,
-            name: t.name || t.title || `Tech ${idx + 1}`,
-            category: t.category || 'Development',
-            icon_url: t.icon_url || t.icon || t.image_url || '/assets/imgs/icons/tech-react.svg',
-            proficiency: t.proficiency || t.level || 'Expert',
-          }));
-
-          if (mapped.length > 0) {
-            localStorage.setItem('hmoni_techstack', JSON.stringify(mapped));
-            return mapped;
-          }
+      const res = await fetch(url, { headers: { Accept: "application/json" } });
+      if (!res.ok) continue;
+      const json = await res.json();
+      const rawList = Array.isArray(json)
+        ? json
+        : json.data || json.stats || json.items || [];
+      if (Array.isArray(rawList) && rawList.length > 0) {
+        const mapped: StatItem[] = rawList
+          .map((s: Record<string, unknown>, idx: number) => ({
+            id: Number(s.id) || idx + 1,
+            stat_key: String(s.stat_key || `stat_${idx + 1}`),
+            label: String(s.label || ""),
+            number_value: String(s.number_value ?? "0"),
+            suffix: String(s.suffix ?? "+"),
+          }))
+          .filter((s) => Boolean(s.label));
+        if (mapped.length > 0) {
+          writeCache("hmoni_stats", mapped);
+          return mapped;
         }
       }
     } catch {
-      // try next endpoint
+      // Try next endpoint
     }
   }
-
-  // Secondary fallback: PHP proxy
-  const remote = await fetchApi<TechStackItem[]>('techstack.php');
-  if (remote && Array.isArray(remote) && remote.length > 0) {
-    localStorage.setItem('hmoni_techstack', JSON.stringify(remote));
-    return remote;
-  }
-
-  const local = localStorage.getItem('hmoni_techstack');
-  return local ? JSON.parse(local) : DEFAULT_TECH_STACK;
+  return readCache("hmoni_stats", DEFAULT_STATS);
 }
-
-export async function saveTechStack(tech: Partial<TechStackItem>): Promise<boolean> {
-  const res = await fetchApi<any>('techstack.php', {
-    method: 'POST',
-    body: JSON.stringify(tech),
-  });
-  return !!res;
-}
-
-export async function deleteTechStack(id: number): Promise<boolean> {
-  const res = await fetchApi<any>(`techstack.php?id=${id}`, { method: 'DELETE' });
-  return !!res;
-}
-
-// Duplicate blog definitions removed - using BlogItem implementation above
 
 // -------------------------------------------------------------
-// 12. MESSAGES & INQUIRIES
+// 11. TECH STACK & SKILLS
 // -------------------------------------------------------------
-export async function getMessages(): Promise<ContactMessage[]> {
-  const remote = await fetchApi<ContactMessage[]>('messages.php');
-  if (remote && Array.isArray(remote)) {
-    localStorage.setItem('hmoni_messages', JSON.stringify(remote));
-    return remote;
-  }
-  const local = localStorage.getItem('hmoni_messages');
-  return local ? JSON.parse(local) : [];
-}
-
-export async function saveMessage(msg: Partial<ContactMessage>): Promise<boolean> {
-  const res = await fetchApi<any>('messages.php', {
-    method: 'POST',
-    body: JSON.stringify(msg),
-  });
-  return !!res;
-}
-
-export async function deleteMessage(id: number): Promise<boolean> {
-  const res = await fetchApi<any>(`messages.php?id=${id}`, { method: 'DELETE' });
-  return !!res;
-}
-
-// Save contact form data to manage.hmoni.com/api/contacts
-const MANAGE_CONTACTS_API_ENDPOINTS = [
-  '/api/manage-contacts',           // Same-origin proxy (Vite/Vercel rewrite)
-  '/api/manage-contacts.php',       // PHP proxy fallback
-  'https://manage.hmoni.com/api/contacts', // Direct remote API
+const DEFAULT_TECH_STACK: TechStackItem[] = [
+  { id: 1, name: "React & Next.js", category: "Frontend", icon_url: "/assets/imgs/icons/logo-1.svg", proficiency: "98" },
+  { id: 2, name: "TypeScript", category: "Frontend", icon_url: "/assets/imgs/icons/logo-2.svg", proficiency: "96" },
+  { id: 3, name: "Tailwind CSS", category: "Frontend", icon_url: "/assets/imgs/icons/logo-3.svg", proficiency: "98" },
+  { id: 4, name: "Figma & Design Systems", category: "UI/UX Design", icon_url: "/assets/imgs/icons/logo-4.svg", proficiency: "99" },
+  { id: 5, name: "Node.js & MySQL", category: "Backend", icon_url: "/assets/imgs/icons/logo-5.svg", proficiency: "94" },
+  { id: 6, name: "Webflow & Framer", category: "No-Code", icon_url: "/assets/imgs/icons/logo-6.svg", proficiency: "95" },
 ];
 
-export async function saveContact(data: { name: string; email: string; phone?: string; message: string }): Promise<boolean> {
-  for (const url of MANAGE_CONTACTS_API_ENDPOINTS) {
+export async function getTechStack(): Promise<TechStackItem[]> {
+  for (const url of buildEndpoints("techstack", "techstack")) {
+    try {
+      const res = await fetch(url, { headers: { Accept: "application/json" } });
+      if (!res.ok) continue;
+      const json = await res.json();
+      const rawList = Array.isArray(json)
+        ? json
+        : json.data || json.techstack || json.items || [];
+      if (Array.isArray(rawList) && rawList.length > 0) {
+        const mapped: TechStackItem[] = rawList
+          .map((t: Record<string, unknown>, idx: number) => ({
+            id: Number(t.id) || idx + 1,
+            name: String(t.name || t.title || `Tech ${idx + 1}`),
+            category: String(t.category || "Development"),
+            icon_url: String(
+              t.icon_url ||
+                t.icon ||
+                t.image_url ||
+                `/assets/imgs/icons/logo-${(idx % 15) + 1}.svg`,
+            ),
+            proficiency: String(t.proficiency || t.level || "95"),
+          }))
+          .filter((t) => Boolean(t.name));
+        if (mapped.length > 0) {
+          writeCache("hmoni_techstack", mapped);
+          return mapped;
+        }
+      }
+    } catch {
+      // Try next endpoint
+    }
+  }
+  return readCache("hmoni_techstack", DEFAULT_TECH_STACK);
+}
+
+// -------------------------------------------------------------
+// 12. BLOGS & JOURNAL
+// -------------------------------------------------------------
+const DEFAULT_BLOGS: BlogItem[] = [
+  {
+    id: 1,
+    title: "Designing Digital Experiences That Connect Brands and People",
+    slug: "designing-digital-experiences-that-connect-brands-and-people",
+    category: "design",
+    tag: "UI / UX Design",
+    excerpt:
+      "How purposeful interface architecture, expressive typography, and clear user flows turn digital products into lasting brand assets.",
+    content:
+      "Visual trends can spark initial attention, but longevity comes from purpose-driven design. Experiences that stand the test of time prioritize clarity, usability, and intent over fleeting aesthetics.\n\nBy focusing on real user problems, natural micro-interactions, and modular design systems, digital products evolve cleanly as teams and audiences grow.",
+    author: "H Moni",
+    date: "December 2026",
+    date_str: "December 2026",
+    image: "/assets/imgs/pages/img-201.webp",
+    img: "/assets/imgs/pages/img-201.webp",
+    reading_time: 4,
+  },
+  {
+    id: 2,
+    title: "From Concept to Launch: Building Products That Truly Matter",
+    slug: "from-concept-to-launch-building-products-that-truly-matter",
+    category: "design",
+    tag: "UI / UX Design",
+    excerpt:
+      "A practical look at bridging Figma design systems with high-performance React and Next.js engineering.",
+    content:
+      "Shipping a polished product requires tight alignment between design direction and engineering execution.\n\nEstablishing shared tokens, accessible primitives, and performance budgets from day one eliminates handoff friction and keeps every release crisp.",
+    author: "H Moni",
+    date: "December 2026",
+    date_str: "December 2026",
+    image: "/assets/imgs/pages/img-202.webp",
+    img: "/assets/imgs/pages/img-202.webp",
+    reading_time: 5,
+  },
+  {
+    id: 3,
+    title: "Creating Impactful Interfaces Through Thoughtful Design Systems",
+    slug: "creating-impactful-interfaces-through-thoughtful-design-systems",
+    category: "marketing",
+    tag: "Digital Marketing",
+    excerpt:
+      "Why cohesive visual systems improve conversion velocity, brand recall, and cross-channel consistency.",
+    content:
+      "Every touchpoint—from landing pages to product onboarding—reinforces trust when visual hierarchy and messaging move in lockstep.\n\nModular UI architecture empowers teams to test, iterate, and launch campaigns without visual drift.",
+    author: "H Moni",
+    date: "December 2026",
+    date_str: "December 2026",
+    image: "/assets/imgs/pages/img-203.webp",
+    img: "/assets/imgs/pages/img-203.webp",
+    reading_time: 4,
+  },
+];
+
+function inferCategory(raw?: string): "design" | "photography" | "marketing" {
+  const lower = (raw || "").toLowerCase();
+  if (lower.includes("photo") || lower.includes("visual") || lower.includes("art")) {
+    return "photography";
+  }
+  if (lower.includes("market") || lower.includes("seo") || lower.includes("growth")) {
+    return "marketing";
+  }
+  return "design";
+}
+
+export async function getBlogs(): Promise<BlogItem[]> {
+  for (const url of buildEndpoints("blogs", "blogs")) {
+    try {
+      const res = await fetch(url, { headers: { Accept: "application/json" } });
+      if (!res.ok) continue;
+      const json = await res.json();
+      const rawList = Array.isArray(json)
+        ? json
+        : json.data || json.blogs || json.items || [];
+      if (Array.isArray(rawList) && rawList.length > 0) {
+        const mapped: BlogItem[] = rawList.map(
+          (b: Record<string, unknown>, idx: number) => {
+            const cat = inferCategory(String(b.category || b.tag || ""));
+            const imgVal = String(
+              b.img || b.image || b.thumbnail || `/assets/imgs/pages/img-${201 + (idx % 4)}.webp`,
+            );
+            const dateVal = String(b.date_str || b.date || b.published_at || "");
+            const title = String(b.title || b.name || b.heading || `Blog ${idx + 1}`);
+            return {
+              id: Number(b.id) || idx + 1,
+              title,
+              slug:
+                String(b.slug || "") ||
+                title
+                  .toLowerCase()
+                  .replace(/[^a-z0-9]+/g, "-")
+                  .replace(/^-+|-+$/g, "") ||
+                String(idx + 1),
+              category: cat,
+              tag: String(
+                b.tag ||
+                  (cat === "photography"
+                    ? "Photography"
+                    : cat === "marketing"
+                      ? "Digital Marketing"
+                      : "UI / UX Design"),
+              ),
+              excerpt: String(b.excerpt || b.summary || b.description || ""),
+              content: String(b.content || b.body || ""),
+              content_html: String(b.content_html || ""),
+              reading_time: Number(b.reading_time) || 4,
+              author: String(b.author || b.author_name || "H Moni"),
+              date: dateVal,
+              date_str: dateVal,
+              image: imgVal,
+              img: imgVal,
+              meta_title: String(b.meta_title || title),
+              meta_description: String(b.meta_description || b.excerpt || ""),
+              og_image: String(b.og_image || imgVal),
+            };
+          },
+        );
+        if (mapped.length > 0) {
+          writeCache("hmoni_blogs", mapped);
+          return mapped;
+        }
+      }
+    } catch {
+      // Try next endpoint
+    }
+  }
+  return readCache("hmoni_blogs", DEFAULT_BLOGS);
+}
+
+export async function getBlogBySlugOrId(
+  slugOrId?: string | number | null,
+): Promise<{ post: BlogItem; all: BlogItem[] }> {
+  const all = await getBlogs();
+  if (slugOrId !== undefined && slugOrId !== null && String(slugOrId).trim() !== "") {
+    const key = String(slugOrId).trim();
+    const numKey = Number(key);
+    const match = all.find(
+      (b) =>
+        b.slug.toLowerCase() === key.toLowerCase() ||
+        (Number.isFinite(numKey) && b.id === numKey),
+    );
+    if (match) return { post: match, all };
+  }
+  return { post: all[0] || DEFAULT_BLOGS[0], all };
+}
+
+// -------------------------------------------------------------
+// 13. PUBLIC SUBMISSIONS: CONTACT INQUIRIES & NEWSLETTER
+// -------------------------------------------------------------
+export async function saveContact(data: {
+  name: string;
+  email: string;
+  phone?: string;
+  message: string;
+  location?: string;
+}): Promise<boolean> {
+  for (const url of buildEndpoints("contacts", "contacts")) {
     try {
       const res = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
         body: JSON.stringify(data),
       });
       if (res.ok) return true;
-    } catch (err) {
-      // ignore and try next endpoint
+    } catch {
+      // Try next endpoint
     }
   }
   return false;
 }
 
-// -------------------------------------------------------------
-// 13. SITE SETTINGS & METADATA
-// -------------------------------------------------------------
-export async function getSiteSettings(): Promise<SiteSettings> {
-  const remote = await fetchApi<SiteSettings>('settings.php');
-  if (remote && typeof remote === 'object') {
-    localStorage.setItem('hmoni_site_settings', JSON.stringify(remote));
-    return remote;
+export async function subscribeNewsletter(
+  email: string,
+  source = "blog-newsletter",
+): Promise<{ ok: boolean; error?: string }> {
+  const trimmed = email.trim();
+  if (!trimmed || !trimmed.includes("@")) {
+    return { ok: false, error: "Please enter a valid email address." };
   }
-  const local = localStorage.getItem('hmoni_site_settings');
-  return local ? JSON.parse(local) : {
-    brandName: 'H Moni',
-    contactEmail: 'hello@hmoni.com',
-    officeAddress: 'IT Incubation & Training Center KUET, Khulna - 9203, Bangladesh',
-    studioAddress: 'H Moni Digital Studio, Khulna - 9203, Bangladesh',
-    workingHours: 'Mo - Sa (9am - 5pm)',
-    metaTitle: 'H Moni — Creative Designer, Full-Stack Engineer & Digital Studio',
-    metaKeywords: 'H Moni, H Moni Portfolio, H Moni UI UX Designer, H Moni Full Stack Developer'
-  };
-}
-
-export async function saveSiteSettings(settings: SiteSettings): Promise<boolean> {
-  const res = await fetchApi<any>('settings.php', {
-    method: 'POST',
-    body: JSON.stringify(settings),
-  });
-  return !!res;
-}
-
-// -------------------------------------------------------------
-// BACKWARD COMPATIBILITY ALIASES
-// -------------------------------------------------------------
-export const fetchHeroTilesApi = getHeroTiles;
-export const saveHeroTileApi = saveHeroTile;
-export const deleteHeroTileApi = deleteHeroTile;
-export const resetHeroTilesApi = resetHeroTiles;
-
-export const fetchProjectsApi = getProjects;
-export const createProjectApi = saveProject;
-export const deleteProjectApi = deleteProject;
-
-export const fetchServicesApi = getServices;
-export const createServiceApi = saveService;
-export const deleteServiceApi = deleteService;
-
-export const fetchProcessApi = getProcessSteps;
-export const createProcessApi = saveProcessStep;
-export const deleteProcessApi = deleteProcessStep;
-
-export const fetchTestimonialsApi = getTestimonials;
-export const createTestimonialApi = saveTestimonial;
-export const deleteTestimonialApi = deleteTestimonial;
-
-export const fetchFaqsApi = getFaqs;
-export const createFaqApi = saveFaq;
-export const deleteFaqApi = deleteFaq;
-
-export const fetchSocialsApi = getSocials;
-export const createSocialApi = saveSocial;
-export const deleteSocialApi = deleteSocial;
-
-export const fetchExperienceApi = getExperience;
-export const createExperienceApi = saveExperience;
-export const deleteExperienceApi = deleteExperience;
-
-export const fetchStatsApi = getStats;
-export const createStatApi = saveStat;
-export const deleteStatApi = deleteStat;
-
-export const fetchTechStackApi = getTechStack;
-export const createTechStackApi = saveTechStack;
-export const deleteTechStackApi = deleteTechStack;
-
-// Blog aliases moved to after new getBlogs definition below
-
-export const fetchMessagesApi = getMessages;
-export const deleteMessageApi = deleteMessage;
-
-export const fetchSettingsApi = getSiteSettings;
-export const updateSettingsApi = saveSiteSettings;
-
-// -------------------------------------------------------------
-// IMAGE UPLOAD HELPER
-// -------------------------------------------------------------
-export async function uploadImage(file: File): Promise<string | null> {
-  try {
-    const formData = new FormData();
-    formData.append('file', file);
-    const res = await fetch(`${API_BASE_URL}/upload.php`, {
-      method: 'POST',
-      body: formData,
-    });
-    const json = await res.json();
-    if (json.status === 'success' && json.url) {
-      return json.url;
-    }
-  } catch (err) {
-    console.warn('Image upload failed:', err);
-  }
-  return null;
-}
-
-
-// -------------------------------------------------------------
-// 9. BLOGS
-// -------------------------------------------------------------
-interface BlogItem {
-  id: number;
-  title: string;
-  slug: string;
-  excerpt: string;
-  content: string;
-  author?: string;
-  date?: string;
-  image?: string;
-}
-
-const DEFAULT_BLOGS: BlogItem[] = [];
-
-const MANAGE_BLOGS_API_ENDPOINTS = [
-  '/api/manage-blogs', // Same-origin proxy (Vite/Vercel rewrite)
-  '/api/manage-blogs.php', // PHP proxy fallback
-  'https://manage.hmoni.com/api/blogs', // Direct remote API
-];
-
-export async function getBlogs(): Promise<BlogItem[]> {
-  for (const url of MANAGE_BLOGS_API_ENDPOINTS) {
+  for (const url of buildEndpoints("newsletter", "newsletter")) {
     try {
-      const res = await fetch(url, { headers: { Accept: 'application/json' } });
-      if (res.ok) {
-        const json = await res.json();
-        const rawList = Array.isArray(json) ? json : json.data || json.blogs || json.items || [];
-        if (Array.isArray(rawList) && rawList.length > 0) {
-          const mapped: BlogItem[] = rawList.map((b: any, idx: number) => ({
-            id: b.id || idx + 1,
-            title: b.title || b.name || b.heading || `Blog ${idx + 1}`,
-            slug: b.slug || b.id?.toString() || `${idx + 1}`,
-            excerpt: b.excerpt || b.summary || b.description || '',
-            content: b.content || b.body || '',
-            author: b.author || b.author_name || '',
-            date: b.date || b.published_at || '',
-            image: b.image || b.thumbnail || '',
-          }));
-          localStorage.setItem('hmoni_blogs', JSON.stringify(mapped));
-          return mapped;
-        }
+      const res = await fetch(url, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: JSON.stringify({ email: trimmed, source }),
+      });
+      if (res.ok) return { ok: true };
+      const json = await res.json().catch(() => ({}));
+      if (res.status >= 400 && res.status < 500 && json?.error) {
+        return { ok: false, error: String(json.error) };
       }
-    } catch (err) {
-      // ignore and try next endpoint
+    } catch {
+      // Try next endpoint
     }
   }
-  // Secondary fallback: PHP proxy
-  const remote = await fetchApi<BlogItem[]>('blogs.php');
-  if (remote && Array.isArray(remote) && remote.length > 0) {
-    localStorage.setItem('hmoni_blogs', JSON.stringify(remote));
-    return remote;
+  return { ok: false, error: "Unable to subscribe right now. Please try again later." };
+}
+
+// -------------------------------------------------------------
+// 14. SITE SETTINGS & GLOBAL SEO METADATA
+// -------------------------------------------------------------
+export const DEFAULT_SITE_SETTINGS: SiteSettings = {
+  brandName: "H Moni",
+  tagline: "Creative Designer, Full-Stack Engineer & Digital Studio",
+  contactEmail: "hello@hmoni.com",
+  contactPhone: "+880 1700-000000",
+  officeAddress: "IT Incubation & Training Center KUET, Khulna - 9203, Bangladesh",
+  studioAddress: "H Moni Digital Studio, Khulna - 9203, Bangladesh",
+  workingHours: "Mo - Sa (9am - 5pm)",
+  metaTitle: "H Moni — Creative Designer, Full-Stack Engineer & Digital Studio",
+  metaDescription:
+    "H Moni — Official Portfolio & Creative Studio. Crafting high-performance digital experiences, UI/UX design, brand strategy, and modern web engineering.",
+  metaKeywords:
+    "H Moni, H Moni Portfolio, H Moni UI UX Designer, H Moni Full Stack Developer",
+  ogImage: "https://hmoni.com/assets/imgs/template/logo/favicon.svg",
+};
+
+export async function getSiteSettings(): Promise<SiteSettings> {
+  for (const url of buildEndpoints("settings", "settings")) {
+    try {
+      const res = await fetch(url, { headers: { Accept: "application/json" } });
+      if (!res.ok) continue;
+      const json = await res.json();
+      const obj = (json && typeof json === "object" && !Array.isArray(json)
+        ? json.settings || json.data || json
+        : null) as Record<string, string> | null;
+      if (obj && Object.keys(obj).length > 0) {
+        const merged: SiteSettings = {
+          ...DEFAULT_SITE_SETTINGS,
+          ...obj,
+        };
+        writeCache("hmoni_site_settings", merged);
+        return merged;
+      }
+    } catch {
+      // Try next endpoint
+    }
   }
-  // Tertiary fallback: LocalStorage or defaults
-  const local = localStorage.getItem('hmoni_blogs');
-  return local ? JSON.parse(local) : DEFAULT_BLOGS;
+  return readCache("hmoni_site_settings", DEFAULT_SITE_SETTINGS);
 }
 
-// Blog backward compatibility alias
-export const fetchBlogsApi = getBlogs;
-
 // -------------------------------------------------------------
-// 14. CV DOWNLOAD
+// 15. CV / RESUME DOWNLOAD
 // -------------------------------------------------------------
-export interface CvMetadata {
-  id?: number;
-  filename?: string;
-  file_size?: number;
-  title?: string;
-}
-
 export const MANAGE_CV_DOWNLOAD_ENDPOINTS = [
-  '/api/manage-cv/download',
-  '/api/manage-cv.php',
-  'https://manage.hmoni.com/api/cv/download',
-  'https://manage.hmoni.com/api/cv',
-  '/assets/cv.pdf',
+  ...(ENV_API_BASE ? [`${ENV_API_BASE}/cv/download`, `${ENV_API_BASE}/cv`] : []),
+  "/api/manage-cv/download",
+  "/api/manage-cv.php",
+  "https://qa.hmoni.com/api/cv/download",
+  "https://qa.hmoni.com/api/cv",
+  "https://manage.hmoni.com/api/cv/download",
+  "https://manage.hmoni.com/api/cv",
+  "/assets/cv.pdf",
 ];
 
 export async function downloadCv(): Promise<void> {
-  // First try fetching the file blob through the endpoint hierarchy
   for (const url of MANAGE_CV_DOWNLOAD_ENDPOINTS) {
     try {
       const res = await fetch(url);
       if (!res.ok) continue;
 
-      const contentType = res.headers.get('content-type') || '';
-
-      // If the endpoint directly returns the PDF
-      if (contentType.includes('application/pdf') || contentType.includes('octet-stream')) {
+      const contentType = res.headers.get("content-type") || "";
+      if (
+        contentType.includes("application/pdf") ||
+        contentType.includes("octet-stream")
+      ) {
         const blob = await res.blob();
         const blobUrl = window.URL.createObjectURL(blob);
-        const link = document.createElement('a');
+        const link = document.createElement("a");
         link.href = blobUrl;
-        link.download = 'H_Moni_CV.pdf';
+        link.download = "H_Moni_CV.pdf";
         document.body.appendChild(link);
         link.click();
         link.remove();
@@ -1367,26 +1356,44 @@ export async function downloadCv(): Promise<void> {
         return;
       }
 
-      // If the endpoint returns JSON metadata containing a download URL
-      if (contentType.includes('application/json')) {
+      if (contentType.includes("application/json")) {
         const json = await res.json();
-        const fileUrl = json?.data?.url || json?.url || json?.data?.file_url;
+        const fileUrl =
+          json?.data?.file_url ||
+          json?.data?.url ||
+          json?.file_url ||
+          json?.url;
         if (fileUrl) {
-          window.open(fileUrl, '_blank');
+          window.open(getImgSrc(fileUrl, fileUrl), "_blank");
           return;
         }
       }
     } catch {
-      // try next endpoint
+      // Try next endpoint
     }
   }
 
-  // Fallback: direct browser navigation to download URL
-  const link = document.createElement('a');
-  link.href = 'https://manage.hmoni.com/api/cv/download';
-  link.download = 'H_Moni_CV.pdf';
-  link.target = '_blank';
+  const link = document.createElement("a");
+  link.href = "/assets/cv.pdf";
+  link.download = "H_Moni_CV.pdf";
+  link.target = "_blank";
   document.body.appendChild(link);
   link.click();
   link.remove();
 }
+
+// -------------------------------------------------------------
+// BACKWARD COMPATIBILITY READ ALIASES
+// -------------------------------------------------------------
+export const fetchHeroTilesApi = getHeroTiles;
+export const fetchProjectsApi = getProjects;
+export const fetchServicesApi = getServices;
+export const fetchProcessApi = getProcessSteps;
+export const fetchTestimonialsApi = getTestimonials;
+export const fetchFaqsApi = getFaqs;
+export const fetchSocialsApi = getSocials;
+export const fetchExperienceApi = getExperience;
+export const fetchStatsApi = getStats;
+export const fetchTechStackApi = getTechStack;
+export const fetchBlogsApi = getBlogs;
+export const fetchSettingsApi = getSiteSettings;
