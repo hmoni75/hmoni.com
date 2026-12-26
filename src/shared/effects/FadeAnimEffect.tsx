@@ -1,6 +1,10 @@
 import { useEffect, useRef } from "react";
 
-type GsapTween = { kill?: () => void; scrollTrigger?: { kill?: () => void } };
+type GsapTween = {
+  revert?: () => void;
+  kill?: () => void;
+  scrollTrigger?: { kill?: () => void };
+};
 
 export default function FadeAnimEffect() {
   const tweensRef = useRef<GsapTween[]>([]);
@@ -58,7 +62,11 @@ export default function FadeAnimEffect() {
       mounted = false;
       tweensRef.current.forEach((t) => {
         t?.scrollTrigger?.kill?.();
-        t?.kill?.();
+        // Footer elements persist across route changes. Killing a from() tween
+        // can leave its inline opacity/transform behind, overriding the CSS on
+        // the next route. Revert restores the element's original styles.
+        if (t?.revert) t.revert();
+        else t?.kill?.();
       });
       tweensRef.current = [];
       document.querySelectorAll<HTMLElement>(".at_fade_anim").forEach((el) => el.removeAttribute("data-at-fade-done"));
