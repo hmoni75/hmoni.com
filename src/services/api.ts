@@ -1,7 +1,11 @@
 // Centralized API Service for hmoni.com
-// Syncs with cPanel MySQL database backend (/api/*.php) with automatic localStorage fallback
+// Connects public website (hmoni.com) to Editorial Admin Panel & CMS (https://qa.hmoni.com)
 
-const API_BASE_URL = '/api';
+export const CMS_ADMIN_ORIGIN = (
+  import.meta.env.VITE_CMS_ORIGIN || "https://qa.hmoni.com"
+).replace(/\/$/, "");
+
+const API_BASE_URL = "/api";
 
 // Interfaces
 export interface HeroTile {
@@ -108,11 +112,14 @@ export function getImgSrc(
   ) {
     return img;
   }
+  if (img.startsWith("/uploads/")) {
+    return `${CMS_ADMIN_ORIGIN}${img}`;
+  }
   if (img.startsWith("/")) {
     return img;
   }
   if (img.startsWith("uploads/") || img.startsWith("storage/")) {
-    return `https://manage.hmoni.com/${img}`;
+    return `${CMS_ADMIN_ORIGIN}/${img}`;
   }
   if (img.startsWith("sec-4-process-") || img.startsWith("sec-1-tile-")) {
     return `/assets/imgs/pages/home-12/${img}`;
@@ -284,9 +291,9 @@ async function fetchApi<T>(endpoint: string, options?: RequestInit): Promise<T |
 // 1. HERO CAROUSEL TILES
 // -------------------------------------------------------------
 const MANAGE_HERO_API_ENDPOINTS = [
-  '/api/manage-hero', // Same-origin proxy (Vercel/Vite rewrite)
-  '/api/manage-hero.php', // cPanel / PHP server proxy
-  'https://manage.hmoni.com/api/hero',
+  "/api/manage-hero", // Same-origin proxy (Vercel/Vite rewrite -> qa.hmoni.com)
+  `${CMS_ADMIN_ORIGIN}/api/hero`, // Direct CORS-enabled Admin Panel API
+  "/api/manage-hero.php",
 ];
 
 const DEFAULT_HERO_TILES: HeroTile[] = [
@@ -390,9 +397,9 @@ export async function resetHeroTiles(): Promise<boolean> {
 // 2. PROJECTS
 // -------------------------------------------------------------
 const MANAGE_PROJECTS_API_ENDPOINTS = [
-  '/api/manage-projects', // Same-origin proxy (Vercel/Vite rewrite)
-  '/api/manage-projects.php', // cPanel / PHP server proxy
-  'https://manage.hmoni.com/api/projects',
+  "/api/manage-projects",
+  `${CMS_ADMIN_ORIGIN}/api/projects`,
+  "/api/manage-projects.php",
 ];
 
 export const DEFAULT_PROJECTS: Project[] = [
@@ -596,9 +603,9 @@ export async function deleteProject(id: number): Promise<boolean> {
 // 3. SERVICES
 // -------------------------------------------------------------
 const MANAGE_SERVICES_API_ENDPOINTS = [
-  '/api/manage-services', // Same-origin proxy (Vercel/Vite rewrite)
-  '/api/manage-services.php', // cPanel / PHP server proxy
-  'https://manage.hmoni.com/api/services',
+  "/api/manage-services",
+  `${CMS_ADMIN_ORIGIN}/api/services`,
+  "/api/manage-services.php",
 ];
 
 const DEFAULT_SERVICES: Service[] = [
@@ -676,9 +683,9 @@ export async function deleteService(id: number): Promise<boolean> {
 // 3.5. PRICING PLANS
 // -------------------------------------------------------------
 const MANAGE_PRICING_API_ENDPOINTS = [
-  '/api/manage-pricing', // Same-origin proxy (Vercel/Vite rewrite)
-  '/api/manage-pricing.php', // cPanel / PHP server proxy
-  'https://manage.hmoni.com/api/pricing',
+  "/api/manage-pricing",
+  `${CMS_ADMIN_ORIGIN}/api/pricing`,
+  "/api/manage-pricing.php",
 ];
 
 export function cleanPricingCopy(text: string): string {
@@ -871,33 +878,33 @@ export async function getPricingPlans(): Promise<PricingPlan[]> {
 // 4. PROCESS PHILOSOPHY
 // -------------------------------------------------------------
 const MANAGE_PROCESS_API_ENDPOINTS = [
-  '/api/manage-process', // Same-origin proxy (Vercel/Vite rewrite)
-  '/api/manage-process.php', // cPanel / PHP server proxy
-  'https://manage.hmoni.com/api/process',
+  "/api/manage-process",
+  `${CMS_ADMIN_ORIGIN}/api/process`,
+  "/api/manage-process.php",
 ];
 
 const MANAGE_FAQS_API_ENDPOINTS = [
-  '/api/manage-faqs',
-  '/api/manage-faqs.php',
-  'https://manage.hmoni.com/api/faqs',
+  "/api/manage-faqs",
+  `${CMS_ADMIN_ORIGIN}/api/faqs`,
+  "/api/manage-faqs.php",
 ];
 
 const MANAGE_TESTIMONIALS_API_ENDPOINTS = [
-  '/api/manage-testimonials',
-  '/api/manage-testimonials.php',
-  'https://manage.hmoni.com/api/testimonials',
+  "/api/manage-testimonials",
+  `${CMS_ADMIN_ORIGIN}/api/testimonials`,
+  "/api/manage-testimonials.php",
 ];
 
 const MANAGE_EXPERIENCE_API_ENDPOINTS = [
-  '/api/manage-experiences',
-  '/api/manage-experiences.php',
-  'https://manage.hmoni.com/api/experiences',
+  "/api/manage-experiences",
+  `${CMS_ADMIN_ORIGIN}/api/experiences`,
+  "/api/manage-experiences.php",
 ];
 
 const MANAGE_TECHSTACK_API_ENDPOINTS = [
-  '/api/manage-techstack',
-  '/api/manage-techstack.php',
-  'https://manage.hmoni.com/api/techstack',
+  "/api/manage-techstack",
+  `${CMS_ADMIN_ORIGIN}/api/techstack`,
+  "/api/manage-techstack.php",
 ];
 
 const DEFAULT_PROCESS: ProcessStep[] = [
@@ -1121,9 +1128,9 @@ const DEFAULT_SOCIALS: SocialLink[] = [
 ];
 
 const MANAGE_SOCIALS_API_ENDPOINTS = [
-  '/api/manage-socials', // Same-origin proxy (Vite/Vercel rewrite)
-  '/api/manage-socials.php', // cPanel / PHP server proxy
-  'https://manage.hmoni.com/api/socials',
+  "/api/manage-socials",
+  `${CMS_ADMIN_ORIGIN}/api/socials`,
+  "/api/manage-socials.php",
 ];
 
 export async function getSocials(): Promise<SocialLink[]> {
@@ -1242,13 +1249,35 @@ const DEFAULT_STATS: StatItem[] = [
   { id: 4, stat_key: 'awards_won', label: 'Design & Tech Recognition', number_value: '15', suffix: '+' }
 ];
 
+const MANAGE_STATS_API_ENDPOINTS = [
+  "/api/manage-stats",
+  `${CMS_ADMIN_ORIGIN}/api/stats`,
+];
+
 export async function getStats(): Promise<StatItem[]> {
-  const remote = await fetchApi<StatItem[]>('stats.php');
+  for (const url of filterEndpoints(MANAGE_STATS_API_ENDPOINTS)) {
+    try {
+      const res = await fetch(url, { headers: { Accept: "application/json" } });
+      if (res.ok) {
+        const json = await res.json();
+        const rawList = Array.isArray(json)
+          ? json
+          : json.data || json.stats || json.items || [];
+        if (Array.isArray(rawList) && rawList.length > 0) {
+          localStorage.setItem("hmoni_stats", JSON.stringify(rawList));
+          return rawList;
+        }
+      }
+    } catch {
+      // try next endpoint
+    }
+  }
+  const remote = await fetchApi<StatItem[]>("stats.php");
   if (remote && Array.isArray(remote)) {
-    localStorage.setItem('hmoni_stats', JSON.stringify(remote));
+    localStorage.setItem("hmoni_stats", JSON.stringify(remote));
     return remote;
   }
-  const local = localStorage.getItem('hmoni_stats');
+  const local = localStorage.getItem("hmoni_stats");
   return local ? JSON.parse(local) : DEFAULT_STATS;
 }
 
@@ -1351,19 +1380,28 @@ export async function deleteMessage(id: number): Promise<boolean> {
   return !!res;
 }
 
-// Save contact form data to manage.hmoni.com/api/contacts
+// Save contact form data to qa.hmoni.com/api/contacts
 const MANAGE_CONTACTS_API_ENDPOINTS = [
-  '/api/manage-contacts',           // Same-origin proxy (Vite/Vercel rewrite)
-  '/api/manage-contacts.php',       // PHP proxy fallback
-  'https://manage.hmoni.com/api/contacts', // Direct remote API
+  "/api/manage-contacts", // Same-origin proxy (Vite/Vercel rewrite -> qa.hmoni.com)
+  `${CMS_ADMIN_ORIGIN}/api/contacts`, // Direct CORS-enabled Admin Panel API
+  "/api/manage-contacts.php",
 ];
 
-export async function saveContact(data: { name: string; email: string; phone?: string; message: string }): Promise<boolean> {
+export async function saveContact(data: {
+  name: string;
+  email: string;
+  phone?: string;
+  message: string;
+  location?: string;
+}): Promise<boolean> {
   for (const url of filterEndpoints(MANAGE_CONTACTS_API_ENDPOINTS)) {
     try {
       const res = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
         body: JSON.stringify(data),
       });
       if (res.ok) return true;
@@ -1374,25 +1412,77 @@ export async function saveContact(data: { name: string; email: string; phone?: s
   return false;
 }
 
+const MANAGE_NEWSLETTER_API_ENDPOINTS = [
+  "/api/manage-newsletter",
+  `${CMS_ADMIN_ORIGIN}/api/newsletter`,
+];
+
+export async function subscribeNewsletter(
+  email: string,
+  source = "website",
+): Promise<boolean> {
+  for (const url of filterEndpoints(MANAGE_NEWSLETTER_API_ENDPOINTS)) {
+    try {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: JSON.stringify({ email, source }),
+      });
+      if (res.ok) return true;
+    } catch {
+      // try next endpoint
+    }
+  }
+  return false;
+}
+
 // -------------------------------------------------------------
 // 13. SITE SETTINGS & METADATA
 // -------------------------------------------------------------
+const MANAGE_SETTINGS_API_ENDPOINTS = [
+  "/api/manage-settings",
+  `${CMS_ADMIN_ORIGIN}/api/settings`,
+];
+
 export async function getSiteSettings(): Promise<SiteSettings> {
-  const remote = await fetchApi<SiteSettings>('settings.php');
-  if (remote && typeof remote === 'object') {
-    localStorage.setItem('hmoni_site_settings', JSON.stringify(remote));
+  for (const url of filterEndpoints(MANAGE_SETTINGS_API_ENDPOINTS)) {
+    try {
+      const res = await fetch(url, { headers: { Accept: "application/json" } });
+      if (res.ok) {
+        const json = await res.json();
+        const data = json?.settings || json?.data || json;
+        if (data && typeof data === "object" && !Array.isArray(data)) {
+          localStorage.setItem("hmoni_site_settings", JSON.stringify(data));
+          return data;
+        }
+      }
+    } catch {
+      // try next endpoint
+    }
+  }
+  const remote = await fetchApi<SiteSettings>("settings.php");
+  if (remote && typeof remote === "object") {
+    localStorage.setItem("hmoni_site_settings", JSON.stringify(remote));
     return remote;
   }
-  const local = localStorage.getItem('hmoni_site_settings');
-  return local ? JSON.parse(local) : {
-    brandName: 'H Moni',
-    contactEmail: 'hello@hmoni.com',
-    officeAddress: 'IT Incubation & Training Center KUET, Khulna - 9203, Bangladesh',
-    studioAddress: 'H Moni Digital Studio, Khulna - 9203, Bangladesh',
-    workingHours: 'Sat - Thu (9am - 5pm)',
-    metaTitle: 'H Moni — Creative Designer, Full-Stack Engineer & Digital Studio',
-    metaKeywords: 'H Moni, H Moni Portfolio, H Moni UI UX Designer, H Moni Full Stack Developer'
-  };
+  const local = localStorage.getItem("hmoni_site_settings");
+  return local
+    ? JSON.parse(local)
+    : {
+        brandName: "H Moni",
+        contactEmail: "hello@hmoni.com",
+        officeAddress:
+          "IT Incubation & Training Center KUET, Khulna - 9203, Bangladesh",
+        studioAddress: "H Moni Digital Studio, Khulna - 9203, Bangladesh",
+        workingHours: "Sat - Thu (9am - 5pm)",
+        metaTitle:
+          "H Moni — Creative Designer, Full-Stack Engineer & Digital Studio",
+        metaKeywords:
+          "H Moni, H Moni Portfolio, H Moni UI UX Designer, H Moni Full Stack Developer",
+      };
 }
 
 export async function saveSiteSettings(settings: SiteSettings): Promise<boolean> {
@@ -1481,10 +1571,11 @@ export interface BlogItem {
   id: number;
   title: string;
   slug: string;
-  category: 'design' | 'photography' | 'marketing';
+  category: "design" | "photography" | "marketing";
   tag: string;
   excerpt: string;
   content: string;
+  content_html?: string;
   author: string;
   date: string;
   image: string;
@@ -1590,9 +1681,9 @@ export const DEFAULT_BLOGS: BlogItem[] = [
 ];
 
 const MANAGE_BLOGS_API_ENDPOINTS = [
-  '/api/manage-blogs', // Same-origin proxy (Vite/Vercel rewrite)
-  '/api/manage-blogs.php', // PHP proxy fallback
-  'https://manage.hmoni.com/api/blogs', // Direct remote API
+  "/api/manage-blogs", // Same-origin proxy (Vite/Vercel rewrite -> qa.hmoni.com)
+  `${CMS_ADMIN_ORIGIN}/api/blogs`, // Direct CORS-enabled Admin Panel API
+  "/api/manage-blogs.php",
 ];
 
 function inferBlogCategory(rawCat?: string): 'design' | 'photography' | 'marketing' {
@@ -1629,6 +1720,7 @@ function normalizeBlogRecord(b: any, idx: number): BlogItem {
     tag: categoryToTag(cat, b.tag || b.category),
     excerpt: b.excerpt || b.summary || b.description || fallback.excerpt,
     content: b.content || b.body || fallback.content,
+    content_html: typeof b.content_html === "string" ? b.content_html : "",
     author: b.author || b.author_name || 'H Moni',
     date: b.date || b.date_str || b.published_at || fallback.date,
     image: !rawImg || isBrokenDataImage(rawImg) ? fallback.image : getImgSrc(rawImg, fallback.image),
@@ -1686,11 +1778,11 @@ export interface CvMetadata {
 }
 
 export const MANAGE_CV_DOWNLOAD_ENDPOINTS = [
-  '/api/manage-cv/download',
-  '/api/manage-cv.php',
-  'https://manage.hmoni.com/api/cv/download',
-  'https://manage.hmoni.com/api/cv',
-  '/assets/cv.pdf',
+  "/api/manage-cv/download",
+  `${CMS_ADMIN_ORIGIN}/api/cv/download`,
+  `${CMS_ADMIN_ORIGIN}/api/cv`,
+  "/api/manage-cv.php",
+  "/assets/cv.pdf",
 ];
 
 export async function downloadCv(): Promise<void> {
@@ -1719,9 +1811,13 @@ export async function downloadCv(): Promise<void> {
       // If the endpoint returns JSON metadata containing a download URL
       if (contentType.includes('application/json')) {
         const json = await res.json();
-        const fileUrl = json?.data?.url || json?.url || json?.data?.file_url;
+        const fileUrl =
+          json?.cv?.file_url || json?.data?.url || json?.url || json?.data?.file_url;
         if (fileUrl) {
-          window.open(fileUrl, '_blank');
+          const resolvedUrl = fileUrl.startsWith("/")
+            ? `${CMS_ADMIN_ORIGIN}${fileUrl}`
+            : fileUrl;
+          window.open(resolvedUrl, '_blank');
           return;
         }
       }
@@ -1732,7 +1828,7 @@ export async function downloadCv(): Promise<void> {
 
   // Fallback: direct browser navigation to download URL
   const link = document.createElement('a');
-  link.href = 'https://manage.hmoni.com/api/cv/download';
+  link.href = `${CMS_ADMIN_ORIGIN}/api/cv/download`;
   link.download = 'H_Moni_CV.pdf';
   link.target = '_blank';
   document.body.appendChild(link);

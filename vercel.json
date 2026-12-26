@@ -2,55 +2,67 @@
   "rewrites": [
     {
       "source": "/api/manage-hero",
-      "destination": "https://manage.hmoni.com/api/hero"
+      "destination": "https://qa.hmoni.com/api/hero"
     },
     {
       "source": "/api/manage-projects",
-      "destination": "https://manage.hmoni.com/api/projects"
+      "destination": "https://qa.hmoni.com/api/projects"
     },
     {
       "source": "/api/manage-services",
-      "destination": "https://manage.hmoni.com/api/services"
+      "destination": "https://qa.hmoni.com/api/services"
     },
     {
       "source": "/api/manage-pricing",
-      "destination": "https://manage.hmoni.com/api/pricing"
+      "destination": "https://qa.hmoni.com/api/pricing"
     },
     {
       "source": "/api/manage-process",
-      "destination": "https://manage.hmoni.com/api/process"
+      "destination": "https://qa.hmoni.com/api/process"
     },
     {
       "source": "/api/manage-faqs",
-      "destination": "https://manage.hmoni.com/api/faqs"
+      "destination": "https://qa.hmoni.com/api/faqs"
     },
     {
       "source": "/api/manage-testimonials",
-      "destination": "https://manage.hmoni.com/api/testimonials"
+      "destination": "https://qa.hmoni.com/api/testimonials"
     },
     {
       "source": "/api/manage-experiences",
-      "destination": "https://manage.hmoni.com/api/experiences"
+      "destination": "https://qa.hmoni.com/api/experiences"
     },
     {
       "source": "/api/manage-techstack",
-      "destination": "https://manage.hmoni.com/api/techstack"
+      "destination": "https://qa.hmoni.com/api/techstack"
+    },
+    {
+      "source": "/api/manage-stats",
+      "destination": "https://qa.hmoni.com/api/stats"
     },
     {
       "source": "/api/manage-blogs",
-      "destination": "https://manage.hmoni.com/api/blogs"
+      "destination": "https://qa.hmoni.com/api/blogs"
     },
     {
       "source": "/api/manage-socials",
-      "destination": "https://manage.hmoni.com/api/socials"
+      "destination": "https://qa.hmoni.com/api/socials"
+    },
+    {
+      "source": "/api/manage-settings",
+      "destination": "https://qa.hmoni.com/api/settings"
     },
     {
       "source": "/api/manage-contacts",
-      "destination": "https://manage.hmoni.com/api/contacts"
+      "destination": "https://qa.hmoni.com/api/contacts"
+    },
+    {
+      "source": "/api/manage-newsletter",
+      "destination": "https://qa.hmoni.com/api/newsletter"
     },
     {
       "source": "/api/manage-cv/:path*",
-      "destination": "https://manage.hmoni.com/api/cv/:path*"
+      "destination": "https://qa.hmoni.com/api/cv/:path*"
     },
     {
       "source": "/(.*)",

@@ -2,6 +2,8 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import path from "node:path";
 
+const ADMIN_CMS_ORIGIN = process.env.VITE_CMS_ORIGIN || "https://qa.hmoni.com";
+
 export default defineConfig({
   plugins: [react()],
   resolve: {
@@ -13,69 +15,88 @@ export default defineConfig({
     port: 5173,
     proxy: {
       "/api/manage-hero": {
-        target: "https://manage.hmoni.com",
+        target: ADMIN_CMS_ORIGIN,
         changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/api\/manage-hero/, "/api/hero"),
+        rewrite: (p) => p.replace(/^\/api\/manage-hero/, "/api/hero"),
       },
       "/api/manage-projects": {
-        target: "https://manage.hmoni.com",
+        target: ADMIN_CMS_ORIGIN,
         changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/api\/manage-projects/, "/api/projects"),
+        rewrite: (p) => p.replace(/^\/api\/manage-projects/, "/api/projects"),
       },
       "/api/manage-services": {
-        target: "https://manage.hmoni.com",
+        target: ADMIN_CMS_ORIGIN,
         changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/api\/manage-services/, "/api/services"),
+        rewrite: (p) => p.replace(/^\/api\/manage-services/, "/api/services"),
       },
       "/api/manage-pricing": {
-        target: "https://manage.hmoni.com",
+        target: ADMIN_CMS_ORIGIN,
         changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/api\/manage-pricing/, "/api/pricing"),
+        rewrite: (p) => p.replace(/^\/api\/manage-pricing/, "/api/pricing"),
       },
       "/api/manage-process": {
-        target: "https://manage.hmoni.com",
+        target: ADMIN_CMS_ORIGIN,
         changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/api\/manage-process/, "/api/process"),
+        rewrite: (p) => p.replace(/^\/api\/manage-process/, "/api/process"),
       },
       "/api/manage-faqs": {
-        target: "https://manage.hmoni.com",
+        target: ADMIN_CMS_ORIGIN,
         changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/api\/manage-faqs/, "/api/faqs"),
+        rewrite: (p) => p.replace(/^\/api\/manage-faqs/, "/api/faqs"),
       },
       "/api/manage-testimonials": {
-        target: "https://manage.hmoni.com",
+        target: ADMIN_CMS_ORIGIN,
         changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/api\/manage-testimonials/, "/api/testimonials"),
+        rewrite: (p) =>
+          p.replace(/^\/api\/manage-testimonials/, "/api/testimonials"),
       },
       "/api/manage-experiences": {
-        target: "https://manage.hmoni.com",
+        target: ADMIN_CMS_ORIGIN,
         changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/api\/manage-experiences/, "/api/experiences"),
+        rewrite: (p) =>
+          p.replace(/^\/api\/manage-experiences/, "/api/experiences"),
       },
       "/api/manage-techstack": {
-        target: "https://manage.hmoni.com",
+        target: ADMIN_CMS_ORIGIN,
         changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/api\/manage-techstack/, "/api/techstack"),
+        rewrite: (p) =>
+          p.replace(/^\/api\/manage-techstack/, "/api/techstack"),
+      },
+      "/api/manage-stats": {
+        target: ADMIN_CMS_ORIGIN,
+        changeOrigin: true,
+        rewrite: (p) => p.replace(/^\/api\/manage-stats/, "/api/stats"),
       },
       "/api/manage-blogs": {
-        target: "https://manage.hmoni.com",
+        target: ADMIN_CMS_ORIGIN,
         changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/api\/manage-blogs/, "/api/blogs"),
+        rewrite: (p) => p.replace(/^\/api\/manage-blogs/, "/api/blogs"),
       },
       "/api/manage-socials": {
-        target: "https://manage.hmoni.com",
+        target: ADMIN_CMS_ORIGIN,
         changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/api\/manage-socials/, "/api/socials"),
+        rewrite: (p) => p.replace(/^\/api\/manage-socials/, "/api/socials"),
+      },
+      "/api/manage-settings": {
+        target: ADMIN_CMS_ORIGIN,
+        changeOrigin: true,
+        rewrite: (p) => p.replace(/^\/api\/manage-settings/, "/api/settings"),
       },
       "/api/manage-contacts": {
-        target: "https://manage.hmoni.com",
+        target: ADMIN_CMS_ORIGIN,
         changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/api\/manage-contacts/, "/api/contacts"),
+        rewrite: (p) => p.replace(/^\/api\/manage-contacts/, "/api/contacts"),
+      },
+      "/api/manage-newsletter": {
+        target: ADMIN_CMS_ORIGIN,
+        changeOrigin: true,
+        rewrite: (p) =>
+          p.replace(/^\/api\/manage-newsletter/, "/api/newsletter"),
       },
       "/api/manage-cv": {
-        target: "https://manage.hmoni.com",
+        target: ADMIN_CMS_ORIGIN,
         changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/api\/manage-cv/, "/api/cv"),
+        rewrite: (p) => p.replace(/^\/api\/manage-cv/, "/api/cv"),
       },
     },
   },

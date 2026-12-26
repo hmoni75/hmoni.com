@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import {
+  CMS_ADMIN_ORIGIN,
   ensureVisibleDataImage,
   getImgSrc,
   type BlogItem,
@@ -151,6 +152,17 @@ export default function Section1({
     }
   };
 
+  const richHtml = (article.content_html || "").trim();
+  const hasRichHtml =
+    richHtml.length > 0 &&
+    /<(h[1-6]|p|ul|ol|blockquote|pre|img|strong|em|a)\b/i.test(richHtml);
+  const resolvedRichHtml = hasRichHtml
+    ? richHtml.replace(
+        /src=(["'])\/uploads\//gi,
+        `src=$1${CMS_ADMIN_ORIGIN}/uploads/`,
+      )
+    : "";
+
   const paragraphs = (article.content || "")
     .split(/\n\n+/)
     .map((p) => p.trim())
@@ -270,66 +282,76 @@ export default function Section1({
           <div className="col-lg-8 mx-auto">
             <div className="content">
               <p className="fz-font-2xl fw-400 mb-60">{article.excerpt}</p>
-              <div className="row mb-60 g-3">
-                <div className="col-md-6">
-                  <img
-                    src="/assets/imgs/pages/img-213.webp"
-                    className="img-fluid rounded-3"
-                    alt={`${article.title} visual study 1`}
-                    width={600}
-                    height={400}
-                    loading="lazy"
-                  />
-                </div>
-                <div className="col-md-6">
-                  <img
-                    src="/assets/imgs/pages/img-214.webp"
-                    className="img-fluid rounded-3"
-                    alt={`${article.title} visual study 2`}
-                    width={600}
-                    height={400}
-                    loading="lazy"
-                  />
-                </div>
-              </div>
-              {paragraphs.map((para, idx) => (
-                <p key={idx} className="fz-font-lg neutral-900">
-                  {para}
-                </p>
-              ))}
-              <figure className="mt-60 mb-60">
-                <img
-                  src="/assets/imgs/pages/img-215.webp"
-                  alt="Design system and product workflow showcase"
-                  width={1200}
-                  height={600}
-                  className="img-fluid rounded-3"
-                  loading="lazy"
+              {hasRichHtml ? (
+                <div
+                  className="cms-rich-article fz-font-lg neutral-900 mb-60"
+                  dangerouslySetInnerHTML={{ __html: resolvedRichHtml }}
                 />
-                <figcaption className="text-center neutral-700 fst-italic mt-2">
-                  Editorial showcase — H Moni Studio
-                </figcaption>
-              </figure>
-              <div className="row mb-60">
-                <div className="col-md-6">
-                  <h6 className="fw-600">Clarity as a Design Principle</h6>
-                  <p className="fz-font-lg neutral-900">
-                    As digital products become more capable, clarity becomes
-                    increasingly valuable. Clear hierarchies, intentional
-                    spacing, and purposeful interactions reduce cognitive load
-                    and keep experiences approachable across every screen.
-                  </p>
-                </div>
-                <div className="col-md-6">
-                  <h6 className="fw-600">Aligning Design with Strategy</h6>
-                  <p className="fz-font-lg neutral-900">
-                    Enduring digital products emerge from close alignment
-                    between visual craft, business goals, and clean frontend
-                    engineering—ensuring products stay scalable and trustworthy
-                    as teams grow.
-                  </p>
-                </div>
-              </div>
+              ) : (
+                <>
+                  <div className="row mb-60 g-3">
+                    <div className="col-md-6">
+                      <img
+                        src="/assets/imgs/pages/img-213.webp"
+                        className="img-fluid rounded-3"
+                        alt={`${article.title} visual study 1`}
+                        width={600}
+                        height={400}
+                        loading="lazy"
+                      />
+                    </div>
+                    <div className="col-md-6">
+                      <img
+                        src="/assets/imgs/pages/img-214.webp"
+                        className="img-fluid rounded-3"
+                        alt={`${article.title} visual study 2`}
+                        width={600}
+                        height={400}
+                        loading="lazy"
+                      />
+                    </div>
+                  </div>
+                  {paragraphs.map((para, idx) => (
+                    <p key={idx} className="fz-font-lg neutral-900">
+                      {para}
+                    </p>
+                  ))}
+                  <figure className="mt-60 mb-60">
+                    <img
+                      src="/assets/imgs/pages/img-215.webp"
+                      alt="Design system and product workflow showcase"
+                      width={1200}
+                      height={600}
+                      className="img-fluid rounded-3"
+                      loading="lazy"
+                    />
+                    <figcaption className="text-center neutral-700 fst-italic mt-2">
+                      Editorial showcase — H Moni Studio
+                    </figcaption>
+                  </figure>
+                  <div className="row mb-60">
+                    <div className="col-md-6">
+                      <h6 className="fw-600">Clarity as a Design Principle</h6>
+                      <p className="fz-font-lg neutral-900">
+                        As digital products become more capable, clarity becomes
+                        increasingly valuable. Clear hierarchies, intentional
+                        spacing, and purposeful interactions reduce cognitive
+                        load and keep experiences approachable across every
+                        screen.
+                      </p>
+                    </div>
+                    <div className="col-md-6">
+                      <h6 className="fw-600">Aligning Design with Strategy</h6>
+                      <p className="fz-font-lg neutral-900">
+                        Enduring digital products emerge from close alignment
+                        between visual craft, business goals, and clean frontend
+                        engineering—ensuring products stay scalable and
+                        trustworthy as teams grow.
+                      </p>
+                    </div>
+                  </div>
+                </>
+              )}
               <div className="border-top-100 py-5">
                 <div className="d-flex flex-wrap align-items-center justify-content-center gap-2">
                   <Link

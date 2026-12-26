@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
+import { subscribeNewsletter } from "@/services/api";
 
 const ARROW_SVG = (
   <svg
@@ -44,6 +45,7 @@ export default function Section12() {
     const domValue = String(formData.get("email") || "");
     const trimmed = (email || domValue).trim();
     if (!trimmed) return;
+    void subscribeNewsletter(trimmed, "blog-newsletter");
     try {
       const existing = JSON.parse(
         localStorage.getItem("hmoni_newsletter_subscribers") || "[]",
