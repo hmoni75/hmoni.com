@@ -57,9 +57,26 @@ export function getImgSrc(
 export interface HeroTile {
   id: number;
   title: string;
+  subtitle?: string;
   img: string;
+  link_url?: string;
   mod: string;
+  is_active?: boolean;
   sort_order?: number;
+}
+
+export interface HeroSectionConfig {
+  heroPillText: string;
+  heroTitleLine1: string;
+  heroTitleLine2: string;
+  heroSubtitle: string;
+  heroPrimaryCtaText: string;
+  heroPrimaryCtaLink: string;
+  heroSecondaryCtaText: string;
+  heroSecondaryCtaLink: string;
+  heroMarqueeSpeed: string;
+  heroPauseOnHover: string;
+  heroShowCaptions: string;
 }
 
 export interface Project {
@@ -272,13 +289,67 @@ function parseArrayField(val: unknown, jsonFallback?: unknown): string[] {
 // 1. HERO CAROUSEL TILES
 // -------------------------------------------------------------
 const DEFAULT_HERO_TILES: HeroTile[] = [
-  { id: 1, title: "Brand Identity 1", img: "sec-1-tile-1.webp", mod: "brand-1" },
-  { id: 2, title: "Digital Product 2", img: "sec-1-tile-2.webp", mod: "neutral-100" },
-  { id: 3, title: "Creative Layout 3", img: "sec-1-tile-3.webp", mod: "neutral-800" },
-  { id: 4, title: "UIUX Showcase 4", img: "sec-1-tile-4.webp", mod: "brand-2" },
-  { id: 5, title: "Visual Story 5", img: "sec-1-tile-5.webp", mod: "neutral-300" },
-  { id: 6, title: "Mobile App 6", img: "sec-1-tile-6.webp", mod: "brand-1" },
+  { id: 1, title: "Brand Identity Showcase", subtitle: "Brand Identity", img: "sec-1-tile-1.webp", link_url: "/portfolio-details-1?id=1", mod: "brand-1", is_active: true, sort_order: 1 },
+  { id: 2, title: "Digital Product System", subtitle: "Product UI/UX", img: "sec-1-tile-2.webp", link_url: "/portfolio-details-1?id=2", mod: "neutral-100", is_active: true, sort_order: 2 },
+  { id: 3, title: "Creative Editorial Layout", subtitle: "Art Direction", img: "sec-1-tile-3.webp", link_url: "/portfolio-details-1?id=3", mod: "neutral-800", is_active: true, sort_order: 3 },
+  { id: 4, title: "UI/UX Design System", subtitle: "Design Tokens", img: "sec-1-tile-4.webp", link_url: "/portfolio", mod: "brand-2", is_active: true, sort_order: 4 },
+  { id: 5, title: "Interactive Brand Story", subtitle: "Motion & Web", img: "sec-1-tile-5.webp", link_url: "/portfolio", mod: "neutral-300", is_active: true, sort_order: 5 },
+  { id: 6, title: "Mobile Experience", subtitle: "Full-Stack App", img: "sec-1-tile-6.webp", link_url: "/portfolio", mod: "brand-1", is_active: true, sort_order: 6 },
 ];
+
+export const DEFAULT_HERO_CONFIG: HeroSectionConfig = {
+  heroPillText: "300+ Curated Projects",
+  heroTitleLine1: "Pure Design.",
+  heroTitleLine2: "Potent Storytelling",
+  heroSubtitle:
+    "Crafting high-converting digital products, brand systems, and full-stack web experiences for ambitious teams.",
+  heroPrimaryCtaText: "Book a Call",
+  heroPrimaryCtaLink: "/contact",
+  heroSecondaryCtaText: "See Pricing",
+  heroSecondaryCtaLink: "/pricing",
+  heroMarqueeSpeed: "6000",
+  heroPauseOnHover: "true",
+  heroShowCaptions: "true",
+};
+
+function mapHeroTilesList(rawList: unknown[]): HeroTile[] {
+  return rawList
+    .map((item, idx): HeroTile => {
+      if (typeof item === "string") {
+        return {
+          id: idx + 1,
+          title: `Slide ${idx + 1}`,
+          subtitle: "",
+          img: item,
+          link_url: "/portfolio",
+          mod: "brand-1",
+          is_active: true,
+          sort_order: idx + 1,
+        };
+      }
+      const obj = (item || {}) as Record<string, unknown>;
+      return {
+        id: Number(obj.id) || idx + 1,
+        title: String(obj.title || obj.name || `Slide ${idx + 1}`),
+        subtitle: String(obj.subtitle || obj.category || ""),
+        img: String(
+          obj.img ||
+            obj.image ||
+            obj.url ||
+            obj.src ||
+            obj.image_url ||
+            obj.path ||
+            "",
+        ),
+        link_url: String(obj.link_url || obj.link || "/portfolio"),
+        mod: String(obj.mod || obj.style || "brand-1"),
+        is_active:
+          obj.is_active === undefined ? true : Boolean(obj.is_active),
+        sort_order: Number(obj.sort_order) || idx + 1,
+      };
+    })
+    .filter((t) => Boolean(t.img) && t.is_active !== false);
+}
 
 export async function getHeroTiles(): Promise<HeroTile[]> {
   for (const url of buildEndpoints("hero", "hero")) {
@@ -288,24 +359,9 @@ export async function getHeroTiles(): Promise<HeroTile[]> {
       const json = await res.json();
       const rawList = Array.isArray(json)
         ? json
-        : json.data || json.hero || json.tiles || json.slides || json.images || [];
+        : json.tiles || json.data || json.hero || json.slides || json.images || [];
       if (Array.isArray(rawList) && rawList.length > 0) {
-        const mapped = rawList
-          .map((item: Record<string, unknown> | string, idx: number): HeroTile => {
-            if (typeof item === "string") {
-              return { id: idx + 1, title: `Slide ${idx + 1}`, img: item, mod: "brand-1" };
-            }
-            return {
-              id: Number(item.id) || idx + 1,
-              title: String(item.title || item.name || `Slide ${idx + 1}`),
-              img: String(
-                item.img || item.image || item.url || item.src || item.image_url || item.path || "",
-              ),
-              mod: String(item.mod || item.style || "brand-1"),
-              sort_order: Number(item.sort_order) || idx + 1,
-            };
-          })
-          .filter((t) => Boolean(t.img));
+        const mapped = mapHeroTilesList(rawList);
         if (mapped.length > 0) {
           writeCache("hmoni_hero_tiles", mapped);
           return mapped;
@@ -316,6 +372,62 @@ export async function getHeroTiles(): Promise<HeroTile[]> {
     }
   }
   return readCache("hmoni_hero_tiles", DEFAULT_HERO_TILES);
+}
+
+export async function getHeroSectionData(): Promise<{
+  tiles: HeroTile[];
+  config: HeroSectionConfig;
+}> {
+  const endpoints = buildEndpoints("hero", "hero").map((u) =>
+    u.includes("?") ? `${u}&includeConfig=1` : `${u}?includeConfig=1`,
+  );
+
+  for (const url of endpoints) {
+    try {
+      const res = await fetch(url, { headers: { Accept: "application/json" } });
+      if (!res.ok) continue;
+      const json = await res.json();
+      const rawList = Array.isArray(json)
+        ? json
+        : json.tiles || json.data || json.hero || [];
+      const mappedTiles = Array.isArray(rawList) ? mapHeroTilesList(rawList) : [];
+      const rawCfg =
+        !Array.isArray(json) && json?.config && typeof json.config === "object"
+          ? (json.config as Partial<HeroSectionConfig>)
+          : null;
+
+      if (mappedTiles.length > 0) {
+        writeCache("hmoni_hero_tiles", mappedTiles);
+      }
+      if (rawCfg) {
+        const mergedCfg: HeroSectionConfig = {
+          ...DEFAULT_HERO_CONFIG,
+          ...rawCfg,
+        };
+        writeCache("hmoni_hero_config", mergedCfg);
+        return {
+          tiles:
+            mappedTiles.length > 0
+              ? mappedTiles
+              : readCache("hmoni_hero_tiles", DEFAULT_HERO_TILES),
+          config: mergedCfg,
+        };
+      }
+      if (mappedTiles.length > 0) {
+        return {
+          tiles: mappedTiles,
+          config: readCache("hmoni_hero_config", DEFAULT_HERO_CONFIG),
+        };
+      }
+    } catch {
+      // Try next endpoint
+    }
+  }
+
+  return {
+    tiles: readCache("hmoni_hero_tiles", DEFAULT_HERO_TILES),
+    config: readCache("hmoni_hero_config", DEFAULT_HERO_CONFIG),
+  };
 }
 
 // -------------------------------------------------------------

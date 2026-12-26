@@ -2,16 +2,17 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import Swiper from "swiper";
 import { Autoplay, FreeMode } from "swiper/modules";
-import { CMS_ORIGIN, getHeroTiles } from "@/services/api";
+import {
+  CMS_ORIGIN,
+  DEFAULT_HERO_CONFIG,
+  getHeroSectionData,
+  type HeroSectionConfig,
+  type HeroTile,
+} from "@/services/api";
 
-export interface HeroTileItem {
-  id: number;
-  img: string;
-  mod: string;
-  title?: string;
-}
+export type HeroTileItem = HeroTile;
 
-const getInitialCache = (): HeroTileItem[] => {
+const getInitialTilesCache = (): HeroTile[] => {
   try {
     const cached = localStorage.getItem("hmoni_hero_tiles");
     if (cached) {
@@ -19,13 +20,38 @@ const getInitialCache = (): HeroTileItem[] => {
       if (Array.isArray(parsed) && parsed.length > 0) return parsed;
     }
   } catch {
-    // Ignore invalid cached data and fetch the hero tiles from the API.
+    // Ignore invalid cache
   }
   return [];
 };
 
-export default function Section1() {
-  const [tiles, setTiles] = useState<HeroTileItem[]>(getInitialCache);
+const getInitialConfigCache = (): HeroSectionConfig => {
+  try {
+    const cached = localStorage.getItem("hmoni_hero_config");
+    if (cached) {
+      const parsed = JSON.parse(cached);
+      if (parsed && typeof parsed === "object") {
+        return { ...DEFAULT_HERO_CONFIG, ...parsed };
+      }
+    }
+  } catch {
+    // Ignore invalid cache
+  }
+  return DEFAULT_HERO_CONFIG;
+};
+
+function isExternalHref(href: string): boolean {
+  return (
+    href.startsWith("http://") ||
+    href.startsWith("https://") ||
+    href.startsWith("mailto:") ||
+    href.startsWith("tel:")
+  );
+}
+
+export default function Hero() {
+  const [tiles, setTiles] = useState<HeroTile[]>(getInitialTilesCache);
+  const [config, setConfig] = useState<HeroSectionConfig>(getInitialConfigCache);
   const [isLoading, setIsLoading] = useState<boolean>(() => tiles.length === 0);
   const [isLoaded, setIsLoaded] = useState<boolean>(() => tiles.length > 0);
   const sliderRef = useRef<HTMLDivElement | null>(null);
@@ -33,41 +59,45 @@ export default function Section1() {
   useEffect(() => {
     let isMounted = true;
 
-    // Fetch live Hero carousel data exclusively from API
-    getHeroTiles()
-      .then((data) => {
-        if (!isMounted) return;
-        if (Array.isArray(data) && data.length > 0) {
-          setTiles(data);
-          setIsLoading(false);
-          setTimeout(() => setIsLoaded(true), 50);
-        } else {
-          setIsLoading(false);
-        }
-      })
-      .catch(() => {
-        if (isMounted) setIsLoading(false);
-      });
-
-    const handleUpdate = () => {
-      getHeroTiles().then((data) => {
-        if (!isMounted) return;
-        if (Array.isArray(data) && data.length > 0) {
-          setTiles(data);
-          setIsLoading(false);
-          setIsLoaded(true);
-        }
-      });
+    const syncFromCms = () => {
+      getHeroSectionData()
+        .then(({ tiles: nextTiles, config: nextConfig }) => {
+          if (!isMounted) return;
+          if (nextConfig) {
+            setConfig(nextConfig);
+          }
+          if (Array.isArray(nextTiles) && nextTiles.length > 0) {
+            setTiles(nextTiles);
+            setIsLoading(false);
+            setTimeout(() => {
+              if (isMounted) setIsLoaded(true);
+            }, 50);
+          } else {
+            setIsLoading(false);
+          }
+        })
+        .catch(() => {
+          if (isMounted) setIsLoading(false);
+        });
     };
 
-    window.addEventListener("hmoni_hero_tiles_updated", handleUpdate);
-    window.addEventListener("storage", handleUpdate);
+    syncFromCms();
+
+    window.addEventListener("hmoni_hero_tiles_updated", syncFromCms);
+    window.addEventListener("storage", syncFromCms);
     return () => {
       isMounted = false;
-      window.removeEventListener("hmoni_hero_tiles_updated", handleUpdate);
-      window.removeEventListener("storage", handleUpdate);
+      window.removeEventListener("hmoni_hero_tiles_updated", syncFromCms);
+      window.removeEventListener("storage", syncFromCms);
     };
   }, []);
+
+  const marqueeSpeed = Math.max(
+    2000,
+    Number(config.heroMarqueeSpeed) || 6000,
+  );
+  const pauseOnHover = config.heroPauseOnHover !== "false";
+  const showCaptions = config.heroShowCaptions !== "false";
 
   useEffect(() => {
     const el = sliderRef.current;
@@ -79,11 +109,11 @@ export default function Section1() {
       spaceBetween: 16,
       loop: true,
       centeredSlides: true,
-      speed: 6000,
+      speed: marqueeSpeed,
       autoplay: {
         delay: 0,
         disableOnInteraction: false,
-        pauseOnMouseEnter: true,
+        pauseOnMouseEnter: pauseOnHover,
       },
       allowTouchMove: true,
       grabCursor: true,
@@ -102,11 +132,16 @@ export default function Section1() {
     return () => {
       instance.destroy(true, true);
     };
-  }, [tiles]);
+  }, [tiles, marqueeSpeed, pauseOnHover]);
 
-  const slides = tiles.length > 0 ? [...tiles, ...tiles, ...tiles] : [];
+  // Repeat tiles enough times so Swiper continuous loop is always seamless even with 2-4 active tiles
+  const repeatCount = tiles.length >= 6 ? 3 : tiles.length >= 3 ? 4 : 6;
+  const slides =
+    tiles.length > 0
+      ? Array.from({ length: repeatCount }, () => tiles).flat()
+      : [];
 
-  const getImgSrc = (img: string) => {
+  const resolveHeroImg = (img: string) => {
     if (!img) return "/assets/imgs/pages/home-12/sec-1-tile-1.webp";
     if (
       img.startsWith("http://") ||
@@ -127,10 +162,38 @@ export default function Section1() {
     return `/assets/imgs/pages/home-12/${img}`;
   };
 
+  const primaryHref = config.heroPrimaryCtaLink || "/contact";
+  const secondaryHref = config.heroSecondaryCtaLink || "/pricing";
+
+  const primaryBtnInner = (
+    <>
+      <span className="sec-1-home-12__btn-primary-label">
+        {config.heroPrimaryCtaText || "Book a Call"}
+      </span>
+      <span className="sec-1-home-12__btn-primary-icon" aria-hidden="true">
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          width="18"
+          height="18"
+          viewBox="0 0 24 24"
+          fill="none"
+        >
+          <path
+            d="M7 17L17 7M17 7H8M17 7V16"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      </span>
+    </>
+  );
+
   return (
     <section
       className="sec-1-home-12 pt-110"
-      aria-label="Pure Design. Potent Storytelling Hero"
+      aria-label={`${config.heroTitleLine1} ${config.heroTitleLine2}`.trim()}
     >
       <style>{`
         @keyframes heroShimmerWave {
@@ -152,89 +215,102 @@ export default function Section1() {
       <div className="sec-1-home-12__hero">
         <div className="container">
           <div className="sec-1-home-12__hero-inner d-flex flex-column align-items-center text-center">
-            <div
-              className="sec-1-home-12__pill at_fade_anim"
-              data-fade-from="bottom"
-              data-delay=".05"
-            >
-              <div className="sec-1-home-12__avatars" aria-hidden="true">
-                <img
-                  className="sec-1-home-12__avatar"
-                  src="/assets/imgs/pages/home-12/sec-1-avatar-1.webp"
-                  alt="H Moni"
-                  loading="lazy"
-                />
-                <img
-                  className="sec-1-home-12__avatar"
-                  src="/assets/imgs/pages/home-12/sec-1-avatar-2.webp"
-                  alt="H Moni"
-                  loading="lazy"
-                />
-                <img
-                  className="sec-1-home-12__avatar"
-                  src="/assets/imgs/pages/home-12/sec-1-avatar-3.webp"
-                  alt="H Moni"
-                  loading="lazy"
-                />
-                <img
-                  className="sec-1-home-12__avatar"
-                  src="/assets/imgs/pages/home-12/sec-1-avatar-4.webp"
-                  alt="H Moni"
-                  loading="lazy"
-                />
+            {config.heroPillText ? (
+              <div
+                className="sec-1-home-12__pill at_fade_anim"
+                data-fade-from="bottom"
+                data-delay=".05"
+              >
+                <div className="sec-1-home-12__avatars" aria-hidden="true">
+                  <img
+                    className="sec-1-home-12__avatar"
+                    src="/assets/imgs/pages/home-12/sec-1-avatar-1.webp"
+                    alt="H Moni"
+                    loading="lazy"
+                  />
+                  <img
+                    className="sec-1-home-12__avatar"
+                    src="/assets/imgs/pages/home-12/sec-1-avatar-2.webp"
+                    alt="H Moni"
+                    loading="lazy"
+                  />
+                  <img
+                    className="sec-1-home-12__avatar"
+                    src="/assets/imgs/pages/home-12/sec-1-avatar-3.webp"
+                    alt="H Moni"
+                    loading="lazy"
+                  />
+                  <img
+                    className="sec-1-home-12__avatar"
+                    src="/assets/imgs/pages/home-12/sec-1-avatar-4.webp"
+                    alt="H Moni"
+                    loading="lazy"
+                  />
+                </div>
+                <span className="sec-1-home-12__pill-text">
+                  {config.heroPillText}
+                </span>
               </div>
-              <span className="sec-1-home-12__pill-text">
-                300+ Curated Portfolios
-              </span>
-            </div>
+            ) : null}
 
             <h1 className="sec-1-home-12__title mb-0 at-rise-animation">
-              <span className="d-block">Pure Design.</span>
-              <span className="d-block">Potent Storytelling</span>
+              <span className="d-block">
+                {config.heroTitleLine1 || "Pure Design."}
+              </span>
+              {config.heroTitleLine2 ? (
+                <span className="d-block">{config.heroTitleLine2}</span>
+              ) : null}
             </h1>
 
-            <p
-              className="sec-1-home-12__sub mb-0 at_fade_anim"
-              data-fade-from="bottom"
-              data-delay=".2"
-            >
-              A portfolio template, made for creatives who move fast and ship
-              bold.
-            </p>
+            {config.heroSubtitle ? (
+              <p
+                className="sec-1-home-12__sub mb-0 at_fade_anim"
+                data-fade-from="bottom"
+                data-delay=".2"
+              >
+                {config.heroSubtitle}
+              </p>
+            ) : null}
 
             <div
               className="sec-1-home-12__ctas at_fade_anim"
               data-fade-from="bottom"
               data-delay=".3"
             >
-              <Link className="sec-1-home-12__btn-primary" to="/contact">
-                <span className="sec-1-home-12__btn-primary-label">
-                  Book a Call
-                </span>
-                <span
-                  className="sec-1-home-12__btn-primary-icon"
-                  aria-hidden="true"
+              {isExternalHref(primaryHref) ? (
+                <a
+                  className="sec-1-home-12__btn-primary"
+                  href={primaryHref}
+                  target="_blank"
+                  rel="noreferrer"
                 >
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    width="18"
-                    height="18"
-                    viewBox="0 0 24 24"
-                    fill="none"
+                  {primaryBtnInner}
+                </a>
+              ) : (
+                <Link className="sec-1-home-12__btn-primary" to={primaryHref}>
+                  {primaryBtnInner}
+                </Link>
+              )}
+
+              {config.heroSecondaryCtaText ? (
+                isExternalHref(secondaryHref) ? (
+                  <a
+                    className="sec-1-home-12__btn-secondary"
+                    href={secondaryHref}
+                    target="_blank"
+                    rel="noreferrer"
                   >
-                    <path
-                      d="M7 17L17 7M17 7H8M17 7V16"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                  </svg>
-                </span>
-              </Link>
-              <Link className="sec-1-home-12__btn-secondary" to="/pricing">
-                <span>See Pricing</span>
-              </Link>
+                    <span>{config.heroSecondaryCtaText}</span>
+                  </a>
+                ) : (
+                  <Link
+                    className="sec-1-home-12__btn-secondary"
+                    to={secondaryHref}
+                  >
+                    <span>{config.heroSecondaryCtaText}</span>
+                  </Link>
+                )
+              ) : null}
             </div>
           </div>
         </div>
@@ -260,26 +336,61 @@ export default function Section1() {
             }}
           >
             <div className="swiper-wrapper">
-              {slides.map((t, i) => (
-                <Link
-                  key={`${t.id}-${i}`}
-                  className={`swiper-slide sec-1-home-12__tile sec-1-home-12__tile--${t.mod}`}
-                  to="/portfolio"
-                  aria-label={`View portfolio item ${t.title || i + 1}`}
-                >
-                  <img
-                    className="sec-1-home-12__tile-img"
-                    src={getImgSrc(t.img)}
-                    alt={t.title || "Hero Photo"}
-                    loading="lazy"
-                    style={{
-                      objectFit: "cover",
-                      width: "100%",
-                      height: "100%",
-                    }}
-                  />
-                </Link>
-              ))}
+              {slides.map((t, i) => {
+                const tileHref = t.link_url || "/portfolio";
+                const tileClasses = `swiper-slide sec-1-home-12__tile sec-1-home-12__tile--${t.mod || "brand-1"}`;
+                const inner = (
+                  <>
+                    <img
+                      className="sec-1-home-12__tile-img"
+                      src={resolveHeroImg(t.img)}
+                      alt={t.title || "Hero Showcase"}
+                      loading="lazy"
+                      style={{
+                        objectFit: "cover",
+                        width: "100%",
+                        height: "100%",
+                      }}
+                    />
+                    {showCaptions && (t.title || t.subtitle) ? (
+                      <span className="sec-1-home-12__tile-caption">
+                        {t.subtitle ? (
+                          <span className="sec-1-home-12__tile-badge">
+                            {t.subtitle}
+                          </span>
+                        ) : null}
+                        {t.title ? (
+                          <span className="sec-1-home-12__tile-title">
+                            {t.title}
+                          </span>
+                        ) : null}
+                      </span>
+                    ) : null}
+                  </>
+                );
+
+                return isExternalHref(tileHref) ? (
+                  <a
+                    key={`${t.id}-${i}`}
+                    className={tileClasses}
+                    href={tileHref}
+                    target="_blank"
+                    rel="noreferrer"
+                    aria-label={`View ${t.title || `showcase ${i + 1}`}`}
+                  >
+                    {inner}
+                  </a>
+                ) : (
+                  <Link
+                    key={`${t.id}-${i}`}
+                    className={tileClasses}
+                    to={tileHref}
+                    aria-label={`View ${t.title || `showcase ${i + 1}`}`}
+                  >
+                    {inner}
+                  </Link>
+                );
+              })}
             </div>
           </div>
         )}
