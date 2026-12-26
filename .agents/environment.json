@@ -1,0 +1,9 @@
+{
+  "install": "clean_yarn=0; git diff --quiet -- yarn.lock 2>/dev/null && clean_yarn=1 || true; npm ci --no-audit --no-fund || npm install --no-audit --no-fund; if [ \"$clean_yarn\" = 1 ]; then git checkout -- yarn.lock 2>/dev/null || true; fi",
+  "terminals": [
+    {
+      "name": "Dev Server",
+      "command": "npm run dev"
+    }
+  ]
+}
