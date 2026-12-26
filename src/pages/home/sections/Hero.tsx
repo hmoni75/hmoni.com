@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import Swiper from "swiper";
 import { Autoplay, FreeMode } from "swiper/modules";
@@ -64,10 +64,18 @@ export default function Hero() {
         .then(({ tiles: nextTiles, config: nextConfig }) => {
           if (!isMounted) return;
           if (nextConfig) {
-            setConfig(nextConfig);
+            setConfig((prev) =>
+              JSON.stringify(prev) === JSON.stringify(nextConfig)
+                ? prev
+                : nextConfig,
+            );
           }
           if (Array.isArray(nextTiles) && nextTiles.length > 0) {
-            setTiles(nextTiles);
+            setTiles((prev) =>
+              JSON.stringify(prev) === JSON.stringify(nextTiles)
+                ? prev
+                : nextTiles,
+            );
             setIsLoading(false);
             setTimeout(() => {
               if (isMounted) setIsLoaded(true);
@@ -98,6 +106,16 @@ export default function Hero() {
   );
   const pauseOnHover = config.heroPauseOnHover !== "false";
   const showCaptions = config.heroShowCaptions !== "false";
+
+  // Deterministic signature so React mounts a fresh DOM container whenever tiles change,
+  // preventing React reconciliation conflicts with Swiper v11 loop DOM node reordering.
+  const swiperKey = useMemo(
+    () =>
+      `${marqueeSpeed}-${pauseOnHover}-${tiles
+        .map((t) => `${t.id}:${t.mod}:${(t.img || "").slice(-32)}`)
+        .join("|")}`,
+    [tiles, marqueeSpeed, pauseOnHover],
+  );
 
   useEffect(() => {
     const el = sliderRef.current;
@@ -132,10 +150,11 @@ export default function Hero() {
     return () => {
       instance.destroy(true, true);
     };
-  }, [tiles, marqueeSpeed, pauseOnHover]);
+  }, [swiperKey, tiles.length, marqueeSpeed, pauseOnHover]);
 
-  // Repeat tiles enough times so Swiper continuous loop is always seamless even with 2-4 active tiles
-  const repeatCount = tiles.length >= 6 ? 3 : tiles.length >= 3 ? 4 : 6;
+  // Repeat tiles enough times (>= 18 slides) so Swiper v11 slidesPerView:6 loop is always seamless
+  const repeatCount =
+    tiles.length > 0 ? Math.max(3, Math.ceil(18 / tiles.length)) : 0;
   const slides =
     tiles.length > 0
       ? Array.from({ length: repeatCount }, () => tiles).flat()
@@ -328,6 +347,7 @@ export default function Hero() {
           </div>
         ) : (
           <div
+            key={swiperKey}
             ref={sliderRef}
             className="swiper sec-1-home-12-slider"
             style={{
