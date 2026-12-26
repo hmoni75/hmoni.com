@@ -1,7 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import Swiper from "swiper";
-import { Autoplay, FreeMode } from "swiper/modules";
+import Marquee from "react-fast-marquee";
 import {
   CMS_ORIGIN,
   DEFAULT_HERO_CONFIG,
@@ -54,7 +53,6 @@ export default function Hero() {
   const [config, setConfig] = useState<HeroSectionConfig>(getInitialConfigCache);
   const [isLoading, setIsLoading] = useState<boolean>(() => tiles.length === 0);
   const [isLoaded, setIsLoaded] = useState<boolean>(() => tiles.length > 0);
-  const sliderRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     let isMounted = true;
@@ -100,65 +98,14 @@ export default function Hero() {
     };
   }, []);
 
-  const marqueeSpeed = Math.max(
-    2000,
-    Number(config.heroMarqueeSpeed) || 6000,
-  );
+  // Convert CMS glide duration (4000=Fast, 6000=Balanced, 9000=Calm) into smooth px/sec speed
+  const marqueeSpeedPx = useMemo(() => {
+    const ms = Math.max(2000, Number(config.heroMarqueeSpeed) || 6000);
+    return Math.max(24, Math.min(95, Math.round(300000 / ms)));
+  }, [config.heroMarqueeSpeed]);
+
   const pauseOnHover = config.heroPauseOnHover !== "false";
-  const showCaptions = config.heroShowCaptions !== "false";
-
-  // Deterministic signature so React mounts a fresh DOM container whenever tiles change,
-  // preventing React reconciliation conflicts with Swiper v11 loop DOM node reordering.
-  const swiperKey = useMemo(
-    () =>
-      `${marqueeSpeed}-${pauseOnHover}-${tiles
-        .map((t) => `${t.id}:${t.mod}:${(t.img || "").slice(-32)}`)
-        .join("|")}`,
-    [tiles, marqueeSpeed, pauseOnHover],
-  );
-
-  useEffect(() => {
-    const el = sliderRef.current;
-    if (!el || tiles.length === 0) return;
-
-    const instance = new Swiper(el, {
-      modules: [Autoplay, FreeMode],
-      slidesPerView: 6,
-      spaceBetween: 16,
-      loop: true,
-      centeredSlides: true,
-      speed: marqueeSpeed,
-      autoplay: {
-        delay: 0,
-        disableOnInteraction: false,
-        pauseOnMouseEnter: pauseOnHover,
-      },
-      allowTouchMove: true,
-      grabCursor: true,
-      freeMode: { enabled: true, momentum: false },
-      breakpoints: {
-        1700: { slidesPerView: 6, spaceBetween: 16 },
-        1400: { slidesPerView: 5, spaceBetween: 16 },
-        1200: { slidesPerView: 4.5, spaceBetween: 16 },
-        992: { slidesPerView: 4, spaceBetween: 14 },
-        768: { slidesPerView: 3, spaceBetween: 12 },
-        576: { slidesPerView: 2.5, spaceBetween: 12 },
-        0: { slidesPerView: 2, spaceBetween: 10 },
-      },
-    });
-
-    return () => {
-      instance.destroy(true, true);
-    };
-  }, [swiperKey, tiles.length, marqueeSpeed, pauseOnHover]);
-
-  // Repeat tiles enough times (>= 18 slides) so Swiper v11 slidesPerView:6 loop is always seamless
-  const repeatCount =
-    tiles.length > 0 ? Math.max(3, Math.ceil(18 / tiles.length)) : 0;
-  const slides =
-    tiles.length > 0
-      ? Array.from({ length: repeatCount }, () => tiles).flat()
-      : [];
+  const showCaptions = config.heroShowCaptions === "true";
 
   const resolveHeroImg = (img: string) => {
     if (!img) return "/assets/imgs/pages/home-12/sec-1-tile-1.webp";
@@ -220,8 +167,8 @@ export default function Hero() {
           100% { background-position: 200% 0; }
         }
         .hero-skeleton-card {
-          width: 240px;
-          height: 320px;
+          width: var(--sec1h12-tile-w, 320px);
+          height: var(--sec1h12-tile-h, 320px);
           border-radius: 16px;
           background: linear-gradient(90deg, #18181b 25%, #27272a 50%, #18181b 75%);
           background-size: 200% 100%;
@@ -345,32 +292,33 @@ export default function Hero() {
             <div className="hero-skeleton-card"></div>
             <div className="hero-skeleton-card"></div>
           </div>
-        ) : (
+        ) : tiles.length > 0 ? (
           <div
-            key={swiperKey}
-            ref={sliderRef}
-            className="swiper sec-1-home-12-slider"
+            className="sec-1-home-12-marquee-wrap"
             style={{
               opacity: isLoaded ? 1 : 0.2,
               transition: "opacity 0.6s cubic-bezier(0.16, 1, 0.3, 1)",
             }}
           >
-            <div className="swiper-wrapper">
-              {slides.map((t, i) => {
+            <Marquee
+              speed={marqueeSpeedPx}
+              direction="left"
+              pauseOnHover={pauseOnHover}
+              gradient={false}
+              autoFill
+              className="sec-1-home-12-marquee"
+            >
+              {tiles.map((t, i) => {
                 const tileHref = t.link_url || "/portfolio";
-                const tileClasses = `swiper-slide sec-1-home-12__tile sec-1-home-12__tile--${t.mod || "brand-1"}`;
+                const tileClasses = `sec-1-home-12__tile sec-1-home-12__tile--${t.mod || "brand-1"}`;
                 const inner = (
                   <>
                     <img
                       className="sec-1-home-12__tile-img"
                       src={resolveHeroImg(t.img)}
                       alt={t.title || "Hero Showcase"}
-                      loading="lazy"
-                      style={{
-                        objectFit: "cover",
-                        width: "100%",
-                        height: "100%",
-                      }}
+                      loading="eager"
+                      decoding="async"
                     />
                     {showCaptions && (t.title || t.subtitle) ? (
                       <span className="sec-1-home-12__tile-caption">
@@ -411,9 +359,9 @@ export default function Hero() {
                   </Link>
                 );
               })}
-            </div>
+            </Marquee>
           </div>
-        )}
+        ) : null}
       </div>
     </section>
   );

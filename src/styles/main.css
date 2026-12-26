@@ -3636,7 +3636,11 @@ input[type=color] {
 .sec-1-home-12__strip {
   position: relative;
   overflow: hidden;
-  padding-inline: 24px;
+  padding-inline: 0;
+}
+
+.sec-1-home-12-marquee {
+  overflow: hidden !important;
 }
 
 .sec-1-home-12-slider {
@@ -3649,7 +3653,9 @@ input[type=color] {
 
 .sec-1-home-12__tile {
   flex-shrink: 0;
+  width: var(--sec1h12-tile-w);
   height: var(--sec1h12-tile-h);
+  margin-right: var(--sec1h12-tile-gap);
   border-radius: 16px;
   overflow: hidden;
   position: relative;

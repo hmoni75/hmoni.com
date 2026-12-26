@@ -289,9 +289,9 @@ function parseArrayField(val: unknown, jsonFallback?: unknown): string[] {
 // 1. HERO CAROUSEL TILES
 // -------------------------------------------------------------
 const DEFAULT_HERO_TILES: HeroTile[] = [
-  { id: 1, title: "Brand Identity Showcase", subtitle: "Brand Identity", img: "sec-1-tile-1.webp", link_url: "/portfolio-details-1?id=1", mod: "brand-1", is_active: true, sort_order: 1 },
-  { id: 2, title: "Digital Product System", subtitle: "Product UI/UX", img: "sec-1-tile-2.webp", link_url: "/portfolio-details-1?id=2", mod: "neutral-100", is_active: true, sort_order: 2 },
-  { id: 3, title: "Creative Editorial Layout", subtitle: "Art Direction", img: "sec-1-tile-3.webp", link_url: "/portfolio-details-1?id=3", mod: "neutral-800", is_active: true, sort_order: 3 },
+  { id: 1, title: "Brand Identity Showcase", subtitle: "Brand Identity", img: "sec-1-tile-1.webp", link_url: "/portfolio", mod: "brand-1", is_active: true, sort_order: 1 },
+  { id: 2, title: "Digital Product System", subtitle: "Product UI/UX", img: "sec-1-tile-2.webp", link_url: "/portfolio", mod: "neutral-100", is_active: true, sort_order: 2 },
+  { id: 3, title: "Creative Editorial Layout", subtitle: "Art Direction", img: "sec-1-tile-3.webp", link_url: "/portfolio", mod: "neutral-800", is_active: true, sort_order: 3 },
   { id: 4, title: "UI/UX Design System", subtitle: "Design Tokens", img: "sec-1-tile-4.webp", link_url: "/portfolio", mod: "brand-2", is_active: true, sort_order: 4 },
   { id: 5, title: "Interactive Brand Story", subtitle: "Motion & Web", img: "sec-1-tile-5.webp", link_url: "/portfolio", mod: "neutral-300", is_active: true, sort_order: 5 },
   { id: 6, title: "Mobile Experience", subtitle: "Full-Stack App", img: "sec-1-tile-6.webp", link_url: "/portfolio", mod: "brand-1", is_active: true, sort_order: 6 },
@@ -309,7 +309,7 @@ export const DEFAULT_HERO_CONFIG: HeroSectionConfig = {
   heroSecondaryCtaLink: "/pricing",
   heroMarqueeSpeed: "6000",
   heroPauseOnHover: "true",
-  heroShowCaptions: "true",
+  heroShowCaptions: "false",
 };
 
 function mapHeroTilesList(rawList: unknown[]): HeroTile[] {
