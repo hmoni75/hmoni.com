@@ -15,9 +15,17 @@ type CardProps = {
 };
 
 export default function ArticleCard4({ card }: CardProps) {
-    const linkPost = card.linkPost || "#";
-    const linkAuthor = card.linkAuthor || "#";
-    const linkTag = card.linkTag || "#";
+    const linkPost = card.linkPost && card.linkPost !== "#" ? card.linkPost : "/blog";
+    const linkAuthor =
+        card.linkAuthor && card.linkAuthor !== "#" && card.linkAuthor !== "/team-details"
+            ? card.linkAuthor
+            : "/about-me";
+    const linkTag =
+        card.linkTag && card.linkTag !== "#"
+            ? card.linkTag
+            : card.category
+              ? `/blog?category=${encodeURIComponent(card.category)}`
+              : "/blog";
     const hasTag = card.tag != null && card.tag !== "";
 
     return (

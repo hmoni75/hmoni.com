@@ -75,41 +75,34 @@ const STARS_SVG = (
     </svg>
 );
 
-const TESTIMONIALS = [
+const DEFAULT_TESTIMONIALS = [
     {
         avatar: "/assets/imgs/template/avatar/avatar-6.webp",
-        text: "They delivered not just a design, but a complete brand experience. Strategic, creative, and incredibly detail-oriented.",
+        text: "H Moni delivered not just a design, but a complete brand and web platform. Strategic, creative, and remarkably detail-oriented.",
         name: "Amelia Wright",
         position: "Head of Marketing",
         company: "London, United Kingdom",
     },
     {
         avatar: "/assets/imgs/template/avatar/avatar-7.webp",
-        text: "The collaboration was seamless from start to finish. Their UX decisions significantly improved our product engagement.",
-        name: "Steven Jobs",
-        position: "CEO of Krim Co",
-        company: "California, USA",
+        text: "The collaboration was seamless from kickoff to launch. Their UX decisions and React engineering significantly lifted our product engagement.",
+        name: "Marcus Vance",
+        position: "VP of Product",
+        company: "Nexora Collective",
     },
     {
         avatar: "/assets/imgs/template/avatar/avatar-8.webp",
-        text: "A rare combination of technical expertise and artistic vision. The final result felt premium and purposeful.",
+        text: "A rare combination of full-stack engineering precision and artistic vision. The final design system felt premium and purposeful.",
         name: "Hannah Lee",
         position: "Creative Director",
         company: "Studio Kinetic",
     },
     {
-        avatar: "/assets/imgs/template/avatar/avatar-8.webp",
-        text: "They delivered not just a design, but a complete brand experience. Strategic, creative, and incredibly detail-oriented.",
-        name: "Amelia Wright",
-        position: "Head of Marketing",
-        company: "London, United Kingdom",
-    },
-    {
-        avatar: "/assets/imgs/template/avatar/avatar-7.webp",
-        text: "They delivered not just a design, but a complete brand experience. Strategic, creative, and incredibly detail-oriented.",
-        name: "Amelia Wright",
-        position: "Head of Marketing",
-        company: "London, United Kingdom",
+        avatar: "/assets/imgs/template/avatar/avatar-10.webp",
+        text: "Every milestone shipped on schedule with clean, maintainable TypeScript code and effortless communication throughout.",
+        name: "Alexander Wright",
+        position: "Founder & CEO",
+        company: "Noirform Studio",
     },
 ];
 
@@ -140,14 +133,14 @@ export default function AboutTestimonials() {
                             <button
                                 type="button"
                                 className="swiper-btn-prev bg-neutral-50 neutral-900 border-0"
-                                aria-label="Previous"
+                                aria-label="Previous testimonial"
                             >
                                 {ARROW_PREV_SVG}
                             </button>
                             <button
                                 type="button"
                                 className="swiper-btn-next bg-neutral-50 neutral-900 border-0"
-                                aria-label="Next"
+                                aria-label="Next testimonial"
                             >
                                 {ARROW_NEXT_SVG}
                             </button>
@@ -171,8 +164,8 @@ export default function AboutTestimonials() {
                                 1200: { slidesPerView: 3 },
                             }}
                         >
-                            {TESTIMONIALS.map((item, i) => (
-                                <div key={i} className="testimonial-cart-wrap style-2 p-xxl-5 p-4 bg-neutral-50">
+                            {DEFAULT_TESTIMONIALS.map((item, i) => (
+                                <div key={`${item.name}-${i}`} className="testimonial-cart-wrap style-2 p-xxl-5 p-4 bg-neutral-50">
                                     <div className="testimonial-content-rating mb-3">
                                         <div className="testimonial-content-rating-stars">{STARS_SVG}</div>
                                     </div>
@@ -185,10 +178,28 @@ export default function AboutTestimonials() {
                                                 <div className="testimonial-left-img">
                                                     <img
                                                         src={item.avatar}
-                                                        alt="H Moni"
+                                                        alt={item.name}
                                                         width={64}
                                                         height={64}
-                                                        className="img-cover" loading="lazy" />
+                                                        className="img-cover"
+                                                        loading="lazy"
+                                                        onError={(e) => {
+                                                            const initials = item.name
+                                                                .split(" ")
+                                                                .map((w) => w[0] || "")
+                                                                .join("")
+                                                                .slice(0, 2)
+                                                                .toUpperCase();
+                                                            const svg =
+                                                                "data:image/svg+xml;utf8," +
+                                                                encodeURIComponent(
+                                                                    `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><rect width="64" height="64" rx="32" fill="#27272e"/><text x="50%" y="52%" dominant-baseline="middle" text-anchor="middle" fill="#ffffff" font-family="sans-serif" font-size="22" font-weight="700">${initials}</text></svg>`,
+                                                                );
+                                                            if (e.currentTarget.src !== svg) {
+                                                                e.currentTarget.src = svg;
+                                                            }
+                                                        }}
+                                                    />
                                                 </div>
                                                 <div className="testimonial-content">
                                                     <h6 className="testimonial-content-author-name fw-600 mb-0">

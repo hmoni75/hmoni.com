@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { useMobileMenuCloneRefs } from "@/shared/mobile-menu/MobileMenuCloneContext";
+import { useMobileMenuCloneRefs } from "@/shared/mobile-menu/useMobileMenuCloneRefs";
 
 /**
  * Clone desktop menu (.at-mobile-menu-active > ul) into ALL offcanvas navs

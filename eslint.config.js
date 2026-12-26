@@ -43,4 +43,19 @@ export default [
       "no-unused-vars": "off",
     },
   },
+  {
+    files: ["**/*.cjs", "populate_remote_db.js"],
+    languageOptions: {
+      ecmaVersion: 2023,
+      sourceType: "commonjs",
+      globals: {
+        ...globals.node,
+      },
+    },
+    rules: {
+      "@typescript-eslint/no-require-imports": "off",
+      "@typescript-eslint/no-unused-vars": "off",
+      "no-unused-vars": "off",
+    },
+  },
 ];

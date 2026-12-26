@@ -10,7 +10,10 @@ import AboutFaqSection from "@/shared/sections/AboutFaqSection";
 export default function AboutPage() {
   return (
     <>
-      <PageMeta title="H Moni - About" />
+      <PageMeta
+        title="About Me | H Moni"
+        description="Learn about H Moni — Creative Designer & Full-Stack Engineer specializing in bespoke UI/UX design systems, React & TypeScript applications, and digital brand strategy."
+      />
       <AboutIntro />
       <Process />
       <Testimonials />

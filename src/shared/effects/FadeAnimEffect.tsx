@@ -1,9 +1,9 @@
 import { useEffect, useRef } from "react";
 
-type GsapTween = { kill?: () => void; scrollTrigger?: { kill?: () => void } };
+type GsapContext = { revert: () => void };
 
 export default function FadeAnimEffect() {
-  const tweensRef = useRef<GsapTween[]>([]);
+  const ctxRef = useRef<GsapContext | null>(null);
 
   useEffect(() => {
     let mounted = true;
@@ -15,53 +15,74 @@ export default function FadeAnimEffect() {
 
       if (!mounted) return;
 
-      const elements = document.querySelectorAll<HTMLElement>(".at_fade_anim");
-      const tweens: GsapTween[] = [];
+      const ctx = (
+        gsap as unknown as { context: (fn: () => void) => GsapContext }
+      ).context(() => {
+        const elements =
+          document.querySelectorAll<HTMLElement>(".at_fade_anim");
 
-      elements.forEach((el) => {
-        if (el.hasAttribute("data-at-fade-done")) return;
-        el.setAttribute("data-at-fade-done", "true");
+        elements.forEach((el) => {
+          if (el.hasAttribute("data-at-fade-done")) return;
+          el.setAttribute("data-at-fade-done", "true");
 
-        const fadeOffset = parseFloat(el.getAttribute("data-fade-offset") ?? "40") || 40;
-        const duration = parseFloat(el.getAttribute("data-duration") ?? "0.75") || 0.75;
-        const fadeFrom = (el.getAttribute("data-fade-from") ?? "bottom").toLowerCase();
-        const onScroll = el.getAttribute("data-on-scroll") ?? "1";
-        const delay = parseFloat(el.getAttribute("data-delay") ?? "0.15") || 0.15;
-        const ease = el.getAttribute("data-ease") ?? "power2.out";
+          const fadeOffset =
+            parseFloat(el.getAttribute("data-fade-offset") ?? "40") || 40;
+          const duration =
+            parseFloat(el.getAttribute("data-duration") ?? "0.75") || 0.75;
+          const fadeFrom = (
+            el.getAttribute("data-fade-from") ?? "bottom"
+          ).toLowerCase();
+          const onScroll = el.getAttribute("data-on-scroll") ?? "1";
+          const delay =
+            parseFloat(el.getAttribute("data-delay") ?? "0.15") || 0.15;
+          const ease = el.getAttribute("data-ease") ?? "power2.out";
 
-        const x = fadeFrom === "left" ? -fadeOffset : fadeFrom === "right" ? fadeOffset : 0;
-        const y = fadeFrom === "top" ? -fadeOffset : fadeFrom === "bottom" ? fadeOffset : 0;
+          const x =
+            fadeFrom === "left"
+              ? -fadeOffset
+              : fadeFrom === "right"
+                ? fadeOffset
+                : 0;
+          const y =
+            fadeFrom === "top"
+              ? -fadeOffset
+              : fadeFrom === "bottom"
+                ? fadeOffset
+                : 0;
 
-        const vars: Record<string, unknown> = {
-          opacity: 0,
-          ease,
-          duration,
-          delay,
-          x,
-          y,
-        };
+          const vars: Record<string, unknown> = {
+            opacity: 0,
+            ease,
+            duration,
+            delay,
+            x,
+            y,
+          };
 
-        if (onScroll === "1") {
-          vars.scrollTrigger = { trigger: el, start: "top 85%" };
-        }
+          if (onScroll === "1") {
+            vars.scrollTrigger = { trigger: el, start: "top 90%" };
+          }
 
-        const tween = gsap.from(el, vars);
-        if (tween) tweens.push(tween);
+          gsap.from(el, vars);
+        });
       });
 
-      tweensRef.current = tweens;
+      if (!mounted) {
+        ctx.revert();
+        return;
+      }
+      ctxRef.current = ctx;
     };
 
-    init();
+    void init();
 
     return () => {
       mounted = false;
-      tweensRef.current.forEach((t) => {
-        t?.scrollTrigger?.kill?.();
-        t?.kill?.();
-      });
-      tweensRef.current = [];
-      document.querySelectorAll<HTMLElement>(".at_fade_anim").forEach((el) => el.removeAttribute("data-at-fade-done"));
+      ctxRef.current?.revert();
+      ctxRef.current = null;
+      document
+        .querySelectorAll<HTMLElement>(".at_fade_anim")
+        .forEach((el) => el.removeAttribute("data-at-fade-done"));
     };
   }, []);
 

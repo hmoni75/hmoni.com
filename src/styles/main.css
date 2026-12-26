@@ -6089,3 +6089,65 @@ input[type=color] {
   outline: 2px solid var(--at-theme-primary);
   outline-offset: 4px;
 }
+
+/* Navbar link-swap anti-bleed & active state clarity */
+.at-main-menu > nav > ul > li > a .at-menu-drawer-arrow {
+  display: none;
+}
+
+.at-main-menu > nav > ul > li > a .at-link-swap .text-1,
+.at-main-menu > nav > ul > li > a .at-link-swap .text-2 {
+  line-height: 1.2;
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.at-main-menu > nav > ul > li > a .at-link-swap .text-2 {
+  transform: translateY(calc(100% + var(--link-desc-room) + 6px));
+}
+
+.at-main-menu > nav > ul > li:hover > a .at-link-swap .text-1 {
+  transform: translateY(calc(-100% - var(--link-desc-room) - 6px));
+}
+
+.at-main-menu > nav > ul > li:hover > a .at-link-swap .text-2 {
+  transform: translateY(0);
+}
+
+.at-main-menu > nav > ul > li > a.active {
+  color: var(--at-theme-primary, #F0460E);
+}
+
+/* Compact floating sticky menu button tucked into viewport margin */
+.hamburger-sticky-menu {
+  top: 14px;
+  right: 14px;
+  padding: 8px 14px;
+  font-size: 13px;
+  border-radius: 999px;
+  z-index: 990;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+  transition: opacity 0.25s ease, transform 0.25s ease, visibility 0.25s ease;
+  transition-delay: 0s;
+}
+
+@media only screen and (max-width: 767.98px) {
+  .hamburger-sticky-menu {
+    top: 12px;
+    right: 12px;
+    padding: 8px 10px;
+  }
+}
+
+/* Prevent "A WORLD OF H MONI" from clipping on the right edge */
+.footer-7__word {
+  font-size: clamp(2rem, 7.4vw, 11rem);
+  max-width: 100%;
+  padding-inline: 0.15em;
+}
+
+/* Keep 404 physics badges below the search input and CTA */
+.sec-2-404 .client-capsule-wrapper {
+  margin-top: 0;
+  height: 420px;
+}
+

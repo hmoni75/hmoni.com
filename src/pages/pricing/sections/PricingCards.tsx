@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { getPricingPlans, PricingPlan } from "@/services/api";
+import { cleanPricingCopy, getPricingPlans, PricingPlan } from "@/services/api";
 
 const ARROW_SVG = (
   <svg
@@ -98,12 +98,31 @@ const DEFAULT_PLANS: PricingPlan[] = [
   },
 ];
 
+function sanitizePlan(plan: PricingPlan): PricingPlan {
+  const rawLink = (plan.button_link || "").trim();
+  const safeLink =
+    !rawLink || rawLink.startsWith("#") ? "/contact" : rawLink;
+  return {
+    ...plan,
+    title: cleanPricingCopy(String(plan.title || plan.name || "")),
+    price: cleanPricingCopy(String(plan.price || "")),
+    billing_period: cleanPricingCopy(String(plan.billing_period || "/monthly")),
+    description: cleanPricingCopy(String(plan.description || "")),
+    button_link: safeLink,
+    features: Array.isArray(plan.features)
+      ? plan.features.map((f) => cleanPricingCopy(String(f)))
+      : [],
+  };
+}
+
 const getInitialCache = (): PricingPlan[] => {
   try {
     const cached = localStorage.getItem("hmoni_pricing_plans");
     if (cached) {
       const parsed = JSON.parse(cached);
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        return parsed.map(sanitizePlan);
+      }
     }
   } catch {
     // Ignore invalid cached data and fetch pricing from the API.
@@ -128,7 +147,7 @@ export default function Section12Pricing({
       .then((data) => {
         if (!isMounted) return;
         if (Array.isArray(data) && data.length > 0) {
-          setPlans(data);
+          setPlans(data.map(sanitizePlan));
         }
       })
       .catch(() => {});
@@ -154,6 +173,10 @@ export default function Section12Pricing({
       <div className="row justify-content-center g-4">
         {plans.map((plan, idx) => {
           const isPop = !!plan.is_popular;
+          const ctaHref =
+            !plan.button_link || plan.button_link.startsWith("#")
+              ? "/contact"
+              : plan.button_link;
           return (
             <div key={plan.id || plan.plan_key || idx} className="col-lg-4">
               <div
@@ -179,10 +202,7 @@ export default function Section12Pricing({
                   <p className="home-2-pricing-card__desc">
                     {plan.description}
                   </p>
-                  <Link
-                    className="at-btn px-5"
-                    to={plan.button_link || "/contact"}
-                  >
+                  <Link className="at-btn px-5" to={ctaHref}>
                     <span>
                       <span className="text-1 text-capitalize">
                         {plan.button_text || "Get Started"}

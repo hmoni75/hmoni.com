@@ -1,6 +1,8 @@
+import { useEffect, useState } from "react";
 import RevealText from "@/shared/effects/RevealText";
+import { getFaqs, type FaqItem } from "@/services/api";
 
-// About 3 Section 7 - FAQ
+// Shared FAQ Section used on About, Portfolio, and Pricing pages
 
 const ARROW_SVG = (
     <svg width="11" height="11" viewBox="0 0 11 11" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -11,38 +13,83 @@ const ARROW_SVG = (
     </svg>
 );
 
-const FAQ_ITEMS = [
+type AccordionEntry = {
+    id: string;
+    num: string;
+    question: string;
+    answer: string;
+};
+
+const DEFAULT_FAQ_ITEMS: AccordionEntry[] = [
     {
         id: "collapseOne",
         num: "1",
         question: "How does your design process work?",
         answer: "My process includes discovery, strategy, design, feedback, and delivery — ensuring clarity, collaboration, and results at every stage.",
-        open: true,
     },
     {
         id: "collapseTwo",
         num: "2",
         question: "How long does a typical project take?",
         answer: "Timelines vary by scope, but most projects take between 2–6 weeks — with clear milestones to keep everything on track.",
-        open: false,
     },
     {
         id: "collapseThree",
         num: "3",
         question: "Do you work with startups or only established brands?",
         answer: "I work with both startups and established brands — tailoring my approach to fit each stage of growth.",
-        open: false,
     },
     {
         id: "collapseFour",
         num: "4",
         question: "Can you handle custom or complex requests?",
-        answer: "Yes — I specialize in custom and complex projects, creating flexible solutions to meet unique needs.",
-        open: false,
+        answer: "Yes — I specialize in custom full-stack applications and bespoke design systems, creating flexible solutions to meet unique needs.",
     },
 ];
 
+function getInitialFaqItems(): AccordionEntry[] {
+    try {
+        const cached = localStorage.getItem("hmoni_faqs");
+        if (cached) {
+            const parsed = JSON.parse(cached);
+            if (Array.isArray(parsed) && parsed.length >= 3) {
+                return parsed.slice(0, 6).map((f: FaqItem, idx: number) => ({
+                    id: `collapseFaq${f.id || idx + 1}`,
+                    num: String(idx + 1),
+                    question: f.question,
+                    answer: f.answer,
+                }));
+            }
+        }
+    } catch {
+        // Ignore invalid cache
+    }
+    return DEFAULT_FAQ_ITEMS;
+}
+
 export default function AboutFaqSection({ classList = "" }: { classList?: string }) {
+    const [items, setItems] = useState<AccordionEntry[]>(getInitialFaqItems);
+    const [openIndex, setOpenIndex] = useState<number | null>(0);
+
+    useEffect(() => {
+        let active = true;
+        getFaqs()
+            .then((data: FaqItem[]) => {
+                if (!active || !Array.isArray(data) || data.length < 3) return;
+                const mapped = data.slice(0, 6).map((f, idx) => ({
+                    id: `collapseFaq${f.id || idx + 1}`,
+                    num: String(idx + 1),
+                    question: f.question,
+                    answer: f.answer,
+                }));
+                setItems(mapped);
+            })
+            .catch(() => {});
+        return () => {
+            active = false;
+        };
+    }, []);
+
     return (
         <section className={`sec-7-about py-5 overflow-hidden ${classList ?? ""}`.trim()}>
             <div className="container py-5">
@@ -68,38 +115,40 @@ export default function AboutFaqSection({ classList = "" }: { classList?: string
                         </h6>
                     </div>
                     <div className="col-lg-7 ms-lg-auto">
-                        <div className="accordion pt-80" id="accordionExample">
-                            {FAQ_ITEMS.map((item) => (
-                                <div
-                                    key={item.id}
-                                    className="at-faq-item bg-neutral-0 border-100 scroll-move-up rounded-4"
-                                >
-                                    <div className="at-faq-header d-flex gap-2">
-                                        <div className="box-number">
-                                            <span className="at-faq-number">{item.num}</span>
-                                        </div>
-                                        <button
-                                            className={`at-faq-button${item.open ? "" : " collapsed"}`}
-                                            type="button"
-                                            data-bs-toggle="collapse"
-                                            data-bs-target={`#${item.id}`}
-                                            aria-expanded={item.open}
-                                            aria-controls={item.id}
-                                        >
-                                            {item.question}
-                                        </button>
-                                    </div>
+                        <div className="accordion pt-80 at_fade_anim" id="accordionExample">
+                            {items.map((item, idx) => {
+                                const isOpen = openIndex === idx;
+                                return (
                                     <div
-                                        id={item.id}
-                                        className={`at-faq-collapse collapse${item.open ? " show" : ""}`}
-                                        data-bs-parent="#accordionExample"
+                                        key={`${item.id}-${idx}`}
+                                        className="at-faq-item bg-neutral-0 border-100 rounded-4 p-relative"
                                     >
-                                        <div className="at-faq-body">
-                                            <p>{item.answer}</p>
+                                        <div className="at-faq-header d-flex gap-2">
+                                            <div className="box-number">
+                                                <span className="at-faq-number">{item.num}</span>
+                                            </div>
+                                            <button
+                                                className={`at-faq-button border-0${isOpen ? "" : " collapsed"}`}
+                                                type="button"
+                                                aria-expanded={isOpen}
+                                                aria-controls={item.id}
+                                                onClick={() => setOpenIndex((prev) => (prev === idx ? null : idx))}
+                                            >
+                                                {item.question}
+                                            </button>
+                                        </div>
+                                        <div
+                                            id={item.id}
+                                            className={`at-faq-collapse collapse${isOpen ? " show" : ""}`}
+                                            style={{ display: isOpen ? "block" : "none" }}
+                                        >
+                                            <div className="at-faq-body">
+                                                <p>{item.answer}</p>
+                                            </div>
                                         </div>
                                     </div>
-                                </div>
-                            ))}
+                                );
+                            })}
                         </div>
                     </div>
                 </div>

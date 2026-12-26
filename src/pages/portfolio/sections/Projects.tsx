@@ -3,61 +3,32 @@ import PortfolioCard1, {
   type PortfolioCard1Tag,
 } from "@/shared/cards/PortfolioCard1";
 import PortfolioFilterSort, { type FilterValue } from "./PortfolioFilterSort";
-import { getProjects, getImgSrc, Project } from "@/services/api";
+import {
+  DEFAULT_PROJECTS,
+  getProjects,
+  getImgSrc,
+  type Project,
+} from "@/services/api";
 
 type PortfolioItem = {
+  id: number;
   classList: string;
   category: FilterValue;
   link: string;
   img: string;
+  fallbackImg: string;
   title: string;
   description: string;
   tags: PortfolioCard1Tag[];
+  featured: boolean;
+  popularityScore: number;
 };
 
-const DEFAULT_PORTFOLIO_DATA: PortfolioItem[] = [
-  {
-    classList: "col-xxl-6 col-lg-7",
-    category: "design",
-    link: "/portfolio-details-1?id=1",
-    img: "/assets/imgs/pages/img-11.webp",
-    title: "Noirform",
-    description: "Brand art direction & visual identity",
-    tags: [
-      { label: "brand identity", href: "#" },
-      { label: "art direction", href: "#" },
-      { label: "interaction", href: "#" },
-      { label: "experimental", href: "#" },
-    ],
-  },
-  {
-    classList: "col-xxl-6 col-lg-7",
-    category: "photography",
-    link: "/portfolio-details-1?id=2",
-    img: "/assets/imgs/pages/img-12.webp",
-    title: "Nebula",
-    description: "UI/UX & product design for digital platforms",
-    tags: [
-      { label: "ui design", href: "#" },
-      { label: "ux research", href: "#" },
-      { label: "product design", href: "#" },
-      { label: "interaction", href: "#" },
-    ],
-  },
-  {
-    classList: "col-xxl-6 col-lg-7",
-    category: "marketing",
-    link: "/portfolio-details-1?id=3",
-    img: "/assets/imgs/pages/img-13.webp",
-    title: "Voidline",
-    description: "3D animation & motion branding",
-    tags: [
-      { label: "3d animation", href: "#" },
-      { label: "motion design", href: "#" },
-      { label: "visual storytelling", href: "#" },
-      { label: "cgi", href: "#" },
-    ],
-  },
+const FALLBACK_IMGS = [
+  "/assets/imgs/pages/img-11.webp",
+  "/assets/imgs/pages/img-12.webp",
+  "/assets/imgs/pages/img-13.webp",
+  "/assets/imgs/pages/home-13/sec-3-img-1.webp",
 ];
 
 const ARROW_SVG = (
@@ -75,6 +46,65 @@ const ARROW_SVG = (
   </svg>
 );
 
+function classifyProjectCategory(p: Project): FilterValue {
+  const combined = [p.category, p.service, ...(p.tags || [])]
+    .filter(Boolean)
+    .join(" ")
+    .toLowerCase();
+  if (
+    combined.includes("photo") ||
+    combined.includes("visual") ||
+    combined.includes("editorial") ||
+    combined.includes("3d")
+  ) {
+    return "photography";
+  }
+  if (
+    combined.includes("market") ||
+    combined.includes("seo") ||
+    combined.includes("growth") ||
+    combined.includes("campaign") ||
+    combined.includes("commerce")
+  ) {
+    return "marketing";
+  }
+  return "design";
+}
+
+function mapApiProjects(projects: Project[]): PortfolioItem[] {
+  return projects.map((p, idx) => {
+    const id = Number(p.id) || idx + 1;
+    const fallbackImg = FALLBACK_IMGS[idx % FALLBACK_IMGS.length];
+    const rawTags =
+      p.tags && p.tags.length > 0
+        ? p.tags
+        : [p.category || "Branding", p.service || "UI/UX Design"].filter(
+            Boolean,
+          );
+    const tags: PortfolioCard1Tag[] = rawTags.map((t) => ({ label: t }));
+    const cat = classifyProjectCategory(p);
+
+    return {
+      id,
+      classList: "col-xxl-6 col-lg-7",
+      category: cat,
+      link: `/portfolio-details-1?id=${id}`,
+      img: getImgSrc(p.img, fallbackImg),
+      fallbackImg,
+      title: p.title,
+      description:
+        p.description ||
+        p.service ||
+        p.location ||
+        "Thoughtful digital design & engineering.",
+      tags,
+      featured: p.featured !== undefined ? Boolean(p.featured) : true,
+      popularityScore:
+        (p.featured ? 100 : 0) + rawTags.length * 10 + (projects.length - idx),
+    };
+  });
+}
+
 const getInitialCache = (): PortfolioItem[] => {
   try {
     const cached = localStorage.getItem("hmoni_projects");
@@ -87,43 +117,8 @@ const getInitialCache = (): PortfolioItem[] => {
   } catch {
     // Ignore invalid cached data and fetch projects from the API.
   }
-  return DEFAULT_PORTFOLIO_DATA;
+  return mapApiProjects(DEFAULT_PROJECTS);
 };
-
-function mapApiProjects(projects: Project[]): PortfolioItem[] {
-  return projects.map((p) => {
-    const tags: PortfolioCard1Tag[] =
-      p.tags && p.tags.length > 0
-        ? p.tags.map((t) => ({ label: t, href: "#" }))
-        : [
-            { label: p.category || "branding", href: "#" },
-            { label: p.service || "design", href: "#" },
-          ];
-
-    const cat: FilterValue = p.category?.toLowerCase().includes("photo")
-      ? "photography"
-      : p.category?.toLowerCase().includes("market")
-        ? "marketing"
-        : "design";
-
-    return {
-      classList: "col-xxl-6 col-lg-7",
-      category: cat,
-      link:
-        p.link && p.link !== "/portfolio-details-1"
-          ? p.link
-          : `/portfolio-details-1?id=${p.id}`,
-      img: getImgSrc(p.img),
-      title: p.title,
-      description:
-        p.description ||
-        p.service ||
-        p.location ||
-        "Quiet craft for loud ideas.",
-      tags,
-    };
-  });
-}
 
 export default function Section1() {
   const [portfolioData, setPortfolioData] =
@@ -164,17 +159,30 @@ export default function Section1() {
         <PortfolioFilterSort items={portfolioData}>
           {(visibleItems, { hasMore, onLoadMore }) => (
             <div className="row g-4 justify-content-center">
-              {visibleItems.map((item, idx) => (
-                <PortfolioCard1
-                  key={`${item.title}-${idx}`}
-                  classList={item.classList}
-                  link={item.link}
-                  img={item.img}
-                  title={item.title}
-                  description={item.description}
-                  tags={item.tags}
-                />
-              ))}
+              {visibleItems.length === 0 ? (
+                <div className="col-lg-8 text-center py-5">
+                  <h4 className="fw-500 mb-2">
+                    No matching projects in this category yet
+                  </h4>
+                  <p className="fz-font-lg neutral-500 mb-0">
+                    Try selecting &ldquo;All Work&rdquo; or clearing the active
+                    filter to explore all highlighted case studies.
+                  </p>
+                </div>
+              ) : (
+                visibleItems.map((item) => (
+                  <PortfolioCard1
+                    key={item.id}
+                    classList={item.classList}
+                    link={item.link}
+                    img={item.img}
+                    fallbackImg={item.fallbackImg}
+                    title={item.title}
+                    description={item.description}
+                    tags={item.tags}
+                  />
+                ))
+              )}
               {hasMore && (
                 <div className="col-12 text-center">
                   <button type="button" className="at-btn" onClick={onLoadMore}>

@@ -2,7 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import Swiper from "swiper";
 import { Autoplay, FreeMode } from "swiper/modules";
-import { getHeroTiles } from "@/services/api";
+import {
+  ensureVisibleDataImage,
+  getHeroTiles,
+  isBrokenDataImage,
+} from "@/services/api";
 
 export interface HeroTileItem {
   id: number;
@@ -106,8 +110,9 @@ export default function Section1() {
 
   const slides = tiles.length > 0 ? [...tiles, ...tiles, ...tiles] : [];
 
-  const getImgSrc = (img: string) => {
-    if (!img) return "/assets/imgs/pages/home-12/sec-1-tile-1.webp";
+  const getImgSrc = (img: string, idx: number) => {
+    const fallback = `/assets/imgs/pages/home-12/sec-1-tile-${(idx % 6) + 1}.webp`;
+    if (!img || isBrokenDataImage(img)) return fallback;
     if (
       img.startsWith("http://") ||
       img.startsWith("https://") ||
@@ -158,30 +163,26 @@ export default function Section1() {
                 <img
                   className="sec-1-home-12__avatar"
                   src="/assets/imgs/pages/home-12/sec-1-avatar-1.webp"
-                  alt="H Moni"
-                  loading="lazy"
+                  alt=""
                 />
                 <img
                   className="sec-1-home-12__avatar"
                   src="/assets/imgs/pages/home-12/sec-1-avatar-2.webp"
-                  alt="H Moni"
-                  loading="lazy"
+                  alt=""
                 />
                 <img
                   className="sec-1-home-12__avatar"
                   src="/assets/imgs/pages/home-12/sec-1-avatar-3.webp"
-                  alt="H Moni"
-                  loading="lazy"
+                  alt=""
                 />
                 <img
                   className="sec-1-home-12__avatar"
                   src="/assets/imgs/pages/home-12/sec-1-avatar-4.webp"
-                  alt="H Moni"
-                  loading="lazy"
+                  alt=""
                 />
               </div>
               <span className="sec-1-home-12__pill-text">
-                300+ Curated Portfolios
+                120+ Global Clients &amp; Partners
               </span>
             </div>
 
@@ -195,8 +196,8 @@ export default function Section1() {
               data-fade-from="bottom"
               data-delay=".2"
             >
-              A portfolio template, made for creatives who move fast and ship
-              bold.
+              Creative designer &amp; full-stack engineer crafting high-converting
+              digital products, brand systems, and modern web applications.
             </p>
 
             <div
@@ -257,26 +258,34 @@ export default function Section1() {
             }}
           >
             <div className="swiper-wrapper">
-              {slides.map((t, i) => (
-                <Link
-                  key={`${t.id}-${i}`}
-                  className={`swiper-slide sec-1-home-12__tile sec-1-home-12__tile--${t.mod}`}
-                  to="/portfolio"
-                  aria-label={`View portfolio item ${t.title || i + 1}`}
-                >
-                  <img
-                    className="sec-1-home-12__tile-img"
-                    src={getImgSrc(t.img)}
-                    alt={t.title || "Hero Photo"}
-                    loading="lazy"
-                    style={{
-                      objectFit: "cover",
-                      width: "100%",
-                      height: "100%",
-                    }}
-                  />
-                </Link>
-              ))}
+              {slides.map((t, i) => {
+                const fallbackTile = `/assets/imgs/pages/home-12/sec-1-tile-${(i % 6) + 1}.webp`;
+                return (
+                  <Link
+                    key={`${t.id}-${i}`}
+                    className={`swiper-slide sec-1-home-12__tile sec-1-home-12__tile--${t.mod}`}
+                    to="/portfolio"
+                    aria-label={`View portfolio item ${t.title || i + 1}`}
+                  >
+                    <img
+                      className="sec-1-home-12__tile-img"
+                      src={getImgSrc(t.img, i)}
+                      alt={t.title || `Portfolio showcase ${i + 1}`}
+                      onLoad={(e) => ensureVisibleDataImage(e.currentTarget, fallbackTile)}
+                      onError={(e) => {
+                        if (e.currentTarget.src !== window.location.origin + fallbackTile) {
+                          e.currentTarget.src = fallbackTile;
+                        }
+                      }}
+                      style={{
+                        objectFit: "cover",
+                        width: "100%",
+                        height: "100%",
+                      }}
+                    />
+                  </Link>
+                );
+              })}
             </div>
           </div>
         )}

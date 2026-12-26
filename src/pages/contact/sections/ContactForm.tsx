@@ -1,9 +1,7 @@
-import { useState } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import RevealText from "@/shared/effects/RevealText";
-import { saveContact } from "@/services/api";
-
-// Contact 1 Section 1 - Reach out / Contact form
+import { getSocials, saveContact, type SocialLink } from "@/services/api";
 
 const ARROW_SVG = (
   <svg
@@ -85,42 +83,63 @@ const ARROW_ICON_SM = (
 const AVATARS = [
   {
     src: "/assets/imgs/template/avatar/avatar-10.webp",
-    alt: "H Moni",
+    alt: "Client collaborator 1",
     hiddenOnMobile: false,
   },
   {
     src: "/assets/imgs/template/avatar/avatar-11.webp",
-    alt: "H Moni",
+    alt: "Client collaborator 2",
     hiddenOnMobile: false,
   },
   {
     src: "/assets/imgs/template/avatar/avatar-12.webp",
-    alt: "H Moni",
+    alt: "Client collaborator 3",
     hiddenOnMobile: false,
   },
   {
     src: "/assets/imgs/template/avatar/avatar-13.webp",
-    alt: "H Moni",
+    alt: "Client collaborator 4",
     hiddenOnMobile: false,
   },
   {
     src: "/assets/imgs/template/avatar/avatar-14.webp",
-    alt: "H Moni",
+    alt: "Client collaborator 5",
     hiddenOnMobile: true,
   },
 ];
 
-const SOCIAL_ITEMS = [
+const FALLBACK_SOCIALS: SocialLink[] = [
   {
-    label: "Twitter",
-    href: "#",
-    icon: (
+    id: 1,
+    platform: "Twitter",
+    url: "https://twitter.com/hmoni",
+    handle: "@hmoni",
+  },
+  {
+    id: 2,
+    platform: "LinkedIn",
+    url: "https://linkedin.com/in/hmoni",
+    handle: "hmoni",
+  },
+  {
+    id: 3,
+    platform: "GitHub",
+    url: "https://github.com/hmoni75",
+    handle: "hmoni75",
+  },
+];
+
+function getSocialIcon(platform: string): ReactNode {
+  const lower = platform.toLowerCase();
+  if (lower.includes("twitter") || lower === "x") {
+    return (
       <svg
         xmlns="http://www.w3.org/2000/svg"
         width="16"
         height="15"
         viewBox="0 0 16 15"
         fill="none"
+        aria-hidden="true"
       >
         <path
           fillRule="evenodd"
@@ -129,83 +148,69 @@ const SOCIAL_ITEMS = [
           fill="currentColor"
         />
       </svg>
-    ),
-  },
-  {
-    label: "Facebook",
-    href: "#",
-    icon: (
+    );
+  }
+  if (lower.includes("linkedin")) {
+    return (
       <svg
         xmlns="http://www.w3.org/2000/svg"
         width="18"
         height="18"
         viewBox="0 0 18 18"
         fill="none"
-      >
-        <path
-          d="M12.4024 18V11.0344H14.7347L15.0838 8.3265H12.4024V6.59765C12.4024 5.81364 12.62 5.27934 13.7443 5.27934L15.1783 5.27867V2.85676C14.9302 2.82382 14.0791 2.75006 13.0888 2.75006C11.0213 2.75006 9.606 4.01198 9.606 6.32952V8.3265H7.2677V11.0344H9.606V18H1C0.44772 18 0 17.5523 0 17V1C0 0.44772 0.44772 0 1 0H17C17.5523 0 18 0.44772 18 1V17C18 17.5523 17.5523 18 17 18H12.4024Z"
-          fill="currentColor"
-        />
-      </svg>
-    ),
-  },
-  {
-    label: "Linkedin",
-    href: "#",
-    icon: (
-      <svg
-        xmlns="http://www.w3.org/2000/svg"
-        width="18"
-        height="18"
-        viewBox="0 0 18 18"
-        fill="none"
+        aria-hidden="true"
       >
         <path
           d="M15.3352 15.339H12.6697V11.1622C12.6697 10.1662 12.6495 8.8845 11.2807 8.8845C9.89102 8.8845 9.67872 9.9683 9.67872 11.0887V15.339H7.01322V6.75H9.57372V7.9207H9.60822C9.96602 7.2457 10.836 6.53325 12.1357 6.53325C14.8365 6.53325 15.336 8.3108 15.336 10.6245L15.3352 15.339ZM4.00275 5.57475C3.14475 5.57475 2.4555 4.88025 2.4555 4.026C2.4555 3.1725 3.1455 2.47875 4.00275 2.47875C4.85775 2.47875 5.55075 3.1725 5.55075 4.026C5.55075 4.88025 4.857 5.57475 4.00275 5.57475ZM5.33925 15.339H2.66625V6.75H5.33925V15.339ZM16.6687 0H1.32825C0.594 0 0 0.5805 0 1.29675V16.7033C0 17.4202 0.594 18 1.32825 18H16.6665C17.4 18 18 17.4202 18 16.7033V1.29675C18 0.5805 17.4 0 16.6665 0H16.6687Z"
           fill="currentColor"
         />
       </svg>
-    ),
-  },
-  {
-    label: "Instagram",
-    href: "#",
-    icon: (
+    );
+  }
+  if (lower.includes("github")) {
+    return (
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        width="18"
+        height="18"
+        viewBox="0 0 24 24"
+        fill="currentColor"
+        aria-hidden="true"
+      >
+        <path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12" />
+      </svg>
+    );
+  }
+  if (lower.includes("facebook")) {
+    return (
       <svg
         xmlns="http://www.w3.org/2000/svg"
         width="18"
         height="18"
         viewBox="0 0 18 18"
         fill="none"
+        aria-hidden="true"
       >
         <path
-          d="M9.92475 0C10.9376 0.00167406 11.4509 0.00703828 11.8945 0.0202418L12.0692 0.025948C12.2709 0.0331213 12.47 0.0421215 12.7101 0.0533719C13.6678 0.0976265 14.3211 0.249129 14.8949 0.471887C15.4881 0.700648 15.9892 1.00966 16.4894 1.50993C16.9889 2.0102 17.298 2.51271 17.5275 3.10448C17.7494 3.67751 17.901 4.33153 17.946 5.28931C17.9567 5.52933 17.9653 5.72841 17.9725 5.93024L17.9781 6.10492C17.9913 6.5484 17.9973 7.06177 17.9992 8.07471L17.9999 8.74577C18 8.82777 18 8.91237 18 8.99967L17.9999 9.25357L17.9994 9.92472C17.9977 10.9376 17.9923 11.451 17.9791 11.8944L17.9734 12.0691C17.9662 12.271 17.9572 12.4701 17.946 12.7101C17.9017 13.6679 17.7494 14.3211 17.5275 14.8949C17.2987 15.4882 16.9889 15.9892 16.4894 16.4895C15.9892 16.989 15.4859 17.298 14.8949 17.5275C14.3211 17.7495 13.6678 17.901 12.7101 17.946C12.47 17.9567 12.2709 17.9654 12.0692 17.9725L11.8945 17.9781C11.4509 17.9914 10.9376 17.9973 9.92475 17.9993L9.25359 18C9.1716 18 9.087 18 8.99969 18H8.7458L8.07464 17.9994C7.06175 17.9977 6.54839 17.9924 6.1049 17.9791L5.93022 17.9734C5.72839 17.9662 5.5293 17.9572 5.2893 17.946C4.33151 17.9018 3.67899 17.7495 3.10448 17.5275C2.51195 17.2988 2.01018 16.989 1.50992 16.4895C1.00965 15.9892 0.701394 15.4859 0.471886 14.8949C0.249129 14.3211 0.0983735 13.6679 0.053372 12.7101C0.0426796 12.4701 0.0339582 12.271 0.026893 12.0691L0.0212318 11.8944C0.00806435 11.451 0.00206123 10.9376 0.000117163 9.92472L0 8.07471C0.00167406 7.06177 0.00702925 6.5484 0.0202327 6.10492L0.0259479 5.93024C0.0331212 5.72841 0.0421216 5.52933 0.053372 5.28931C0.0976175 4.33078 0.249129 3.67825 0.471886 3.10448C0.700638 2.51196 1.00965 2.0102 1.50992 1.50993C2.01018 1.00966 2.51271 0.701396 3.10448 0.471887C3.67825 0.249129 4.33077 0.0983735 5.2893 0.0533719C5.5293 0.0426885 5.72839 0.0339673 5.93022 0.026902L6.1049 0.0212407C6.54839 0.00806417 7.06175 0.00206102 8.07464 0.000116949L9.92475 0ZM8.99969 4.49953C6.51298 4.49953 4.49952 6.51518 4.49952 8.99967C4.49952 11.4864 6.51517 13.4998 8.99969 13.4998C11.4864 13.4998 13.4998 11.4842 13.4998 8.99967C13.4998 6.513 11.4841 4.49953 8.99969 4.49953ZM8.99969 6.2996C10.491 6.2996 11.6998 7.50805 11.6998 8.99967C11.6998 10.4909 10.4913 11.6998 8.99969 11.6998C7.50843 11.6998 6.29958 10.4914 6.29958 8.99967C6.29958 7.50841 7.50798 6.2996 8.99969 6.2996ZM13.7249 3.14949C13.1045 3.14949 12.5998 3.65342 12.5998 4.27376C12.5998 4.89411 13.1037 5.39882 13.7249 5.39882C14.3452 5.39882 14.8499 4.89489 14.8499 4.27376C14.8499 3.65342 14.3443 3.14871 13.7249 3.14949Z"
+          d="M12.4024 18V11.0344H14.7347L15.0838 8.3265H12.4024V6.59765C12.4024 5.81364 12.62 5.27934 13.7443 5.27934L15.1783 5.27867V2.85676C14.9302 2.82382 14.0791 2.75006 13.0888 2.75006C11.0213 2.75006 9.606 4.01198 9.606 6.32952V8.3265H7.2677V11.0344H9.606V18H1C0.44772 18 0 17.5523 0 17V1C0 0.44772 0.44772 0 1 0H17C17.5523 0 18 0.44772 18 1V17C18 17.5523 17.5523 18 17 18H12.4024Z"
           fill="currentColor"
         />
       </svg>
-    ),
-  },
-  {
-    label: "Youtube",
-    href: "#",
-    icon: (
-      <svg
-        xmlns="http://www.w3.org/2000/svg"
-        width="18"
-        height="13"
-        viewBox="0 0 18 13"
-        fill="none"
-      >
-        <path
-          fillRule="evenodd"
-          clipRule="evenodd"
-          d="M16.0322 0.388283C16.8071 0.602295 17.4162 1.23059 17.6237 2.03009C17.9985 3.47775 18 6.49997 18 6.49997C18 6.49997 18 9.52214 17.6237 10.9698C17.4162 11.7694 16.8071 12.3977 16.0322 12.6116C14.6291 13 8.99997 13 8.99997 13C8.99997 13 3.37092 13 1.96772 12.6116C1.1928 12.3977 0.583804 11.7694 0.376354 10.9698C-3.83173e-08 9.52214 0 6.49997 0 6.49997C0 6.49997 -3.83173e-08 3.47775 0.376354 2.03009C0.583804 1.23059 1.1928 0.602295 1.96772 0.388283C3.37092 1.18595e-07 8.99997 0 8.99997 0C8.99997 0 14.6291 1.18595e-07 16.0322 0.388283ZM11.8751 6.50027L7.19879 9.2855V3.71499L11.8751 6.50027Z"
-          fill="currentColor"
-        />
-      </svg>
-    ),
-  },
-];
+    );
+  }
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      width="18"
+      height="18"
+      viewBox="0 0 18 18"
+      fill="none"
+      aria-hidden="true"
+    >
+      <circle cx="9" cy="9" r="7.5" stroke="currentColor" strokeWidth="1.5" />
+    </svg>
+  );
+}
 
 export default function Section1() {
   const [formData, setFormData] = useState({
@@ -214,11 +219,43 @@ export default function Section1() {
     phone: "",
     message: "",
   });
+  const [socials, setSocials] = useState<SocialLink[]>(FALLBACK_SOCIALS);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showModal, setShowModal] = useState(false);
+  const [deliveryMode, setDeliveryMode] = useState<"delivered" | "fallback">(
+    "delivered",
+  );
+  const [policyNote, setPolicyNote] = useState<"terms" | "privacy" | null>(
+    null,
+  );
   const [submittedData, setSubmittedData] = useState<typeof formData | null>(
     null,
   );
+
+  useEffect(() => {
+    let isMounted = true;
+    getSocials()
+      .then((data) => {
+        if (!isMounted || !Array.isArray(data)) return;
+        const valid = data.filter(
+          (s) => s.url && s.url !== "#" && !s.url.startsWith("#"),
+        );
+        if (valid.length > 0) setSocials(valid);
+      })
+      .catch(() => {});
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!showModal) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setShowModal(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [showModal]);
 
   const handleChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
@@ -229,46 +266,79 @@ export default function Section1() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSubmitting(true);
+    const snapshot = { ...formData };
+    let delivered = false;
 
     try {
-      // Send to both APIs simultaneously
-      await Promise.allSettled([
-        // 1. Save to manage.hmoni.com/api/contacts
+      const existing = JSON.parse(
+        localStorage.getItem("hmoni_saved_inquiries") || "[]",
+      );
+      if (Array.isArray(existing)) {
+        existing.unshift({ ...snapshot, createdAt: new Date().toISOString() });
+        localStorage.setItem(
+          "hmoni_saved_inquiries",
+          JSON.stringify(existing.slice(0, 25)),
+        );
+      }
+    } catch {
+      // Ignore storage errors
+    }
+
+    try {
+      const web3Key = (
+        import.meta.env.VITE_WEB3FORMS_ACCESS_KEY || ""
+      ).trim();
+      const tasks: Promise<boolean>[] = [
         saveContact({
-          name: formData.name,
-          email: formData.email,
-          phone: formData.phone,
-          message: formData.message,
-        }),
-        // 2. Send email notification via web3forms
-        fetch("https://api.web3forms.com/submit", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Accept: "application/json",
-          },
-          body: JSON.stringify({
-            access_key:
-              import.meta.env.VITE_WEB3FORMS_ACCESS_KEY || "YOUR_ACCESS_KEY_HERE",
-            subject: `New Inquiry from ${formData.name} — H Moni Website`,
-            from_name: "H Moni Portfolio Website",
-            to_email: "hello@hmoni.com",
-            name: formData.name,
-            email: formData.email,
-            phone: formData.phone,
-            message: formData.message,
-          }),
-        }),
-      ]);
-    } catch (err) {
-      console.log("Form submission error:", err);
+          name: snapshot.name,
+          email: snapshot.email,
+          phone: snapshot.phone,
+          message: snapshot.message,
+        }).catch(() => false),
+      ];
+
+      if (web3Key && web3Key !== "YOUR_ACCESS_KEY_HERE") {
+        tasks.push(
+          fetch("https://api.web3forms.com/submit", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Accept: "application/json",
+            },
+            body: JSON.stringify({
+              access_key: web3Key,
+              subject: `New Inquiry from ${snapshot.name} — H Moni Website`,
+              from_name: "H Moni Portfolio Website",
+              to_email: "hello@hmoni.com",
+              name: snapshot.name,
+              email: snapshot.email,
+              phone: snapshot.phone,
+              message: snapshot.message,
+            }),
+          })
+            .then(async (res) => {
+              if (!res.ok) return false;
+              const json = await res.json().catch(() => null);
+              return Boolean(json?.success);
+            })
+            .catch(() => false),
+        );
+      }
+
+      const results = await Promise.all(tasks);
+      delivered = results.some(Boolean);
     } finally {
       setIsSubmitting(false);
-      setSubmittedData({ ...formData });
+      setDeliveryMode(delivered ? "delivered" : "fallback");
+      setSubmittedData(snapshot);
       setShowModal(true);
       setFormData({ name: "", email: "", phone: "", message: "" });
     }
   };
+
+  const mailtoHref = submittedData
+    ? `mailto:hello@hmoni.com?subject=${encodeURIComponent(`Project Inquiry from ${submittedData.name}`)}&body=${encodeURIComponent(`Name: ${submittedData.name}\nEmail: ${submittedData.email}\nPhone: ${submittedData.phone}\n\nMessage:\n${submittedData.message}`)}`
+    : "mailto:hello@hmoni.com";
 
   return (
     <section className="sec-1-contact overflow-hidden pt-120">
@@ -278,31 +348,33 @@ export default function Section1() {
             <div className="at-about-title-wrap mb-30">
               <span className="at-btn common-black bg-transparent mb-10 rounded-0 p-0">
                 <span className="text-uppercase">
-                  <span className="text-1">cONTACT ME</span>
-                  <span className="text-2">cONTACT ME</span>
+                  <span className="text-1">CONTACT ME</span>
+                  <span className="text-2">CONTACT ME</span>
                 </span>
                 <i>
                   {ARROW_SVG}
                   {ARROW_SVG}
                 </i>
               </span>
-              <h2 className="at-section-title reveal-text mb-lg-0 mb-4">
+              <h1 className="h2 at-section-title reveal-text mb-lg-0 mb-4">
                 <RevealText>
                   Reach out to discuss your project requirements
                 </RevealText>
-              </h2>
+              </h1>
               <div className="at-about-content d-flex flex-md-row flex-column justify-content-between gap-4 pt-40">
                 <div className="d-flex gap-4 w-lg-50">
                   <div className="icon">{OFFICE_ICON_1}</div>
                   <div>
                     <h6 className="fw-600">Office</h6>
                     <span className="fz-font-md neutral-500">
-                      IT Incubation & Training Center KUET,
+                      IT Incubation &amp; Training Center KUET,
                       <br className="d-block" />
                       Khulna - 9203, Bangladesh
                       <br className="d-block" />
                       Hours:{" "}
-                      <span className="neutral-900">Mo - Sa (9am - 5pm)</span>
+                      <span className="neutral-900">
+                        Sat - Thu (9am - 5pm)
+                      </span>
                       <br className="d-block" />
                       Email:{" "}
                       <span className="neutral-900">
@@ -321,11 +393,13 @@ export default function Section1() {
                       Khulna - 9203, Bangladesh
                       <br className="d-block" />
                       Hours:{" "}
-                      <span className="neutral-900">Mo - Sa (9am - 5pm)</span>
-                      <br className="d-block" />
-                      Email:{" "}
                       <span className="neutral-900">
-                        <a href="mailto:hello@hmoni.com">hello@hmoni.com</a>
+                        Sat - Thu (9am - 5pm)
+                      </span>
+                      <br className="d-block" />
+                      Phone:{" "}
+                      <span className="neutral-900">
+                        <a href="tel:+8801931488975">+880 1931-488975</a>
                       </span>
                     </span>
                   </div>
@@ -434,29 +508,57 @@ export default function Section1() {
               </div>
               <p className="sec-4-about-form__disclaimer">
                 By submitting, you agree to the{" "}
-                <Link to="#" className="sec-4-about-form__link">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setPolicyNote(policyNote === "terms" ? null : "terms")
+                  }
+                  className="sec-4-about-form__link bg-transparent border-0 p-0 text-decoration-underline"
+                >
                   Terms
-                </Link>{" "}
+                </button>{" "}
                 and{" "}
-                <Link to="#" className="sec-4-about-form__link">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setPolicyNote(policyNote === "privacy" ? null : "privacy")
+                  }
+                  className="sec-4-about-form__link bg-transparent border-0 p-0 text-decoration-underline"
+                >
                   Privacy Policy
-                </Link>
+                </button>
                 .
               </p>
+              {policyNote && (
+                <p
+                  role="status"
+                  className="fz-font-sm neutral-700 mt-2 mb-0 p-3 rounded-3 bg-neutral-50"
+                >
+                  {policyNote === "terms"
+                    ? "Project inquiries are non-binding until a formal scope and engagement agreement is mutually signed."
+                    : "Your contact details are used solely to reply to your inquiry and are never shared with third parties."}
+                </p>
+              )}
             </form>
           </div>
           <div className="col-xxl-4 col-lg-5 ms-auto pb-40">
             <h6 className="fw-600 mb-3">Follow Me</h6>
-            <div className="alt-footer-social-item white-mode w-50">
+            <div className="alt-footer-social-item white-mode w-md-75">
               <ul>
-                {SOCIAL_ITEMS.map((item, i) => (
-                  <li key={i}>
-                    <a href={item.href}>
+                {socials.map((item) => (
+                  <li key={item.id || item.platform}>
+                    <a
+                      href={item.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
                       <span className="d-flex align-items-center gap-2">
-                        <div className="icon-social">{item.icon}</div>
-                        {item.label}
+                        <span className="icon-social">
+                          {getSocialIcon(item.platform)}
+                        </span>
+                        {item.platform}
                       </span>
-                      <div className="icon">{ARROW_ICON_SM}</div>
+                      <span className="icon">{ARROW_ICON_SM}</span>
                     </a>
                   </li>
                 ))}
@@ -466,140 +568,187 @@ export default function Section1() {
         </div>
       </div>
 
-      {/* Interactive Success Modal Popup */}
-      {showModal && submittedData && (
-        <div
-          className="position-fixed top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center p-3"
-          style={{
-            backgroundColor: "rgba(0, 0, 0, 0.8)",
-            backdropFilter: "blur(8px)",
-            zIndex: 99999,
-          }}
-        >
+      {showModal &&
+        submittedData &&
+        typeof document !== "undefined" &&
+        createPortal(
           <div
-            className="rounded-4 p-4 p-md-5 max-w-lg w-100 position-relative"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="contact-modal-title"
+            onClick={() => setShowModal(false)}
+            className="position-fixed top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center p-3"
             style={{
-              maxWidth: "500px",
-              backgroundColor: "#141416",
-              color: "#ffffff",
-              border: "1px solid #2a2a2e",
-              boxShadow: "0 25px 50px -12px rgba(0, 0, 0, 0.7)",
+              backgroundColor: "rgba(0, 0, 0, 0.8)",
+              backdropFilter: "blur(8px)",
+              zIndex: 99999,
             }}
           >
-            <button
-              type="button"
-              className="position-absolute top-0 end-0 m-3 bg-transparent border-0 text-white"
-              onClick={() => setShowModal(false)}
-              aria-label="Close"
-              style={{
-                cursor: "pointer",
-                opacity: 0.8,
-                fontSize: "1.25rem",
-                color: "#ffffff",
-              }}
-            >
-              ✕
-            </button>
-
-            <div className="text-center mb-4">
-              <div
-                className="d-inline-flex align-items-center justify-content-center rounded-circle mb-3"
-                style={{
-                  width: "68px",
-                  height: "68px",
-                  backgroundColor: "rgba(240, 70, 14, 0.15)",
-                  border: "2px solid #F0460E",
-                }}
-              >
-                <svg
-                  width="36"
-                  height="36"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="#F0460E"
-                  strokeWidth="2.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
-                  <polyline points="22 4 12 14.01 9 11.01" />
-                </svg>
-              </div>
-              <h4 className="fw-700 mb-2" style={{ color: "#ffffff" }}>
-                Message Sent! 🎉
-              </h4>
-              <p className="fz-14 mb-0" style={{ color: "#a1a1aa" }}>
-                Thank you,{" "}
-                <strong style={{ color: "#ffffff" }}>
-                  {submittedData.name}
-                </strong>
-                ! Your message has been sent to{" "}
-                <strong style={{ color: "#F0460E" }}>hello@hmoni.com</strong>.
-              </p>
-            </div>
-
             <div
-              className="rounded-3 p-3 mb-4"
+              onClick={(e) => e.stopPropagation()}
+              className="rounded-4 p-4 p-md-5 max-w-lg w-100 position-relative"
               style={{
-                backgroundColor: "#1e1e24",
-                border: "1px solid #2d2d35",
+                maxWidth: "500px",
+                backgroundColor: "#141416",
+                color: "#ffffff",
+                border: "1px solid #2a2a2e",
+                boxShadow: "0 25px 50px -12px rgba(0, 0, 0, 0.7)",
               }}
             >
-              <h6
-                className="fz-12 text-uppercase tracking-wider mb-3"
-                style={{ color: "#F0460E" }}
-              >
-                Submitted Details Summary
-              </h6>
-              <div className="d-flex flex-column gap-2 fz-14">
-                <div className="d-flex justify-content-between">
-                  <span style={{ color: "#a1a1aa" }}>Name:</span>
-                  <span className="fw-600" style={{ color: "#ffffff" }}>
-                    {submittedData.name}
-                  </span>
-                </div>
-                <div className="d-flex justify-content-between">
-                  <span style={{ color: "#a1a1aa" }}>Email:</span>
-                  <span className="fw-600" style={{ color: "#ffffff" }}>
-                    {submittedData.email}
-                  </span>
-                </div>
-                <div className="d-flex justify-content-between">
-                  <span style={{ color: "#a1a1aa" }}>Phone:</span>
-                  <span className="fw-600" style={{ color: "#ffffff" }}>
-                    {submittedData.phone}
-                  </span>
-                </div>
-                <div
-                  className="pt-2 mt-1"
-                  style={{ borderTop: "1px solid #2d2d35" }}
-                >
-                  <span className="d-block mb-1" style={{ color: "#a1a1aa" }}>
-                    Message:
-                  </span>
-                  <p
-                    className="fw-500 mb-0 fz-13 fst-italic"
-                    style={{ whiteSpace: "pre-wrap", color: "#e4e4e7" }}
-                  >
-                    "{submittedData.message}"
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <div className="d-flex gap-2">
               <button
                 type="button"
-                className="at-btn text-white rounded-3 w-100 py-3 fw-600 border-0"
-                style={{ backgroundColor: "#F0460E", cursor: "pointer" }}
+                className="position-absolute top-0 end-0 m-3 bg-transparent border-0 text-white"
                 onClick={() => setShowModal(false)}
+                aria-label="Close dialog"
+                style={{
+                  cursor: "pointer",
+                  opacity: 0.8,
+                  fontSize: "1.25rem",
+                  color: "#ffffff",
+                }}
               >
-                Done
+                ✕
               </button>
+
+              <div className="text-center mb-4">
+                <div
+                  className="d-inline-flex align-items-center justify-content-center rounded-circle mb-3"
+                  style={{
+                    width: "68px",
+                    height: "68px",
+                    backgroundColor: "rgba(240, 70, 14, 0.15)",
+                    border: "2px solid #F0460E",
+                  }}
+                >
+                  <svg
+                    width="36"
+                    height="36"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="#F0460E"
+                    strokeWidth="2.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+                    <polyline points="22 4 12 14.01 9 11.01" />
+                  </svg>
+                </div>
+                <h4
+                  id="contact-modal-title"
+                  className="fw-700 mb-2"
+                  style={{ color: "#ffffff" }}
+                >
+                  {deliveryMode === "delivered"
+                    ? "Message Sent!"
+                    : "Inquiry Ready for Direct Email"}
+                </h4>
+                <p className="fz-14 mb-0" style={{ color: "#a1a1aa" }}>
+                  {deliveryMode === "delivered" ? (
+                    <>
+                      Thank you,{" "}
+                      <strong style={{ color: "#ffffff" }}>
+                        {submittedData.name}
+                      </strong>
+                      ! Your inquiry has been delivered to{" "}
+                      <strong style={{ color: "#F0460E" }}>
+                        hello@hmoni.com
+                      </strong>
+                      .
+                    </>
+                  ) : (
+                    <>
+                      Thanks,{" "}
+                      <strong style={{ color: "#ffffff" }}>
+                        {submittedData.name}
+                      </strong>
+                      . Live form relay is temporarily unavailable, so your
+                      details were saved locally. Click below to send directly to{" "}
+                      <strong style={{ color: "#F0460E" }}>
+                        hello@hmoni.com
+                      </strong>
+                      .
+                    </>
+                  )}
+                </p>
+              </div>
+
+              <div
+                className="rounded-3 p-3 mb-4"
+                style={{
+                  backgroundColor: "#1e1e24",
+                  border: "1px solid #2d2d35",
+                }}
+              >
+                <h6
+                  className="fz-12 text-uppercase tracking-wider mb-3"
+                  style={{ color: "#F0460E" }}
+                >
+                  Inquiry Details Summary
+                </h6>
+                <div className="d-flex flex-column gap-2 fz-14">
+                  <div className="d-flex justify-content-between">
+                    <span style={{ color: "#a1a1aa" }}>Name:</span>
+                    <span className="fw-600" style={{ color: "#ffffff" }}>
+                      {submittedData.name}
+                    </span>
+                  </div>
+                  <div className="d-flex justify-content-between">
+                    <span style={{ color: "#a1a1aa" }}>Email:</span>
+                    <span className="fw-600" style={{ color: "#ffffff" }}>
+                      {submittedData.email}
+                    </span>
+                  </div>
+                  <div className="d-flex justify-content-between">
+                    <span style={{ color: "#a1a1aa" }}>Phone:</span>
+                    <span className="fw-600" style={{ color: "#ffffff" }}>
+                      {submittedData.phone}
+                    </span>
+                  </div>
+                  <div
+                    className="pt-2 mt-1"
+                    style={{ borderTop: "1px solid #2d2d35" }}
+                  >
+                    <span className="d-block mb-1" style={{ color: "#a1a1aa" }}>
+                      Message:
+                    </span>
+                    <p
+                      className="fw-500 mb-0 fz-13 fst-italic"
+                      style={{ whiteSpace: "pre-wrap", color: "#e4e4e7" }}
+                    >
+                      &ldquo;{submittedData.message}&rdquo;
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="d-flex flex-column gap-2">
+                {deliveryMode === "fallback" && (
+                  <a
+                    href={mailtoHref}
+                    className="at-btn text-white rounded-3 w-100 py-3 fw-600 border-0 text-center text-decoration-none justify-content-center"
+                    style={{ backgroundColor: "#F0460E", cursor: "pointer" }}
+                  >
+                    Open in Email App (hello@hmoni.com)
+                  </a>
+                )}
+                <button
+                  type="button"
+                  className="at-btn text-white rounded-3 w-100 py-3 fw-600 border-0 justify-content-center"
+                  style={{
+                    backgroundColor:
+                      deliveryMode === "delivered" ? "#F0460E" : "#27272a",
+                    cursor: "pointer",
+                  }}
+                  onClick={() => setShowModal(false)}
+                >
+                  {deliveryMode === "delivered" ? "Done" : "Close"}
+                </button>
+              </div>
             </div>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body,
+        )}
     </section>
   );
 }

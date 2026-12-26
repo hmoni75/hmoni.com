@@ -80,12 +80,12 @@ export default function Section12({ className = "", showNoise = true }: Section1
                         <div className="col-3xl-9 col-xxl-10 col-lg-10 col-md-12">
                             <Section12Pricing
                                 titleSlot={
-                                    <h3 className="reveal-text fw-700 mb-0">
+                                    <h1 className="h3 reveal-text fw-700 mb-0">
                                         <RevealText>
                                             Strategic pricing plans built to align digital efforts with
                                             your business goals
                                         </RevealText>
-                                    </h3>
+                                    </h1>
                                 }
                                 footerSlot={
                                     <>
@@ -116,7 +116,7 @@ export default function Section12({ className = "", showNoise = true }: Section1
                                 <a href="mailto:hello@hmoni.com">hello@hmoni.com</a>
                             </h6>
                             <h6 className="fw-600">
-                                <a href="tel:+8801931488975">8801931488975</a>
+                                <a href="tel:+8801931488975">+880 1931-488975</a>
                             </h6>
                         </div>
                     </div>

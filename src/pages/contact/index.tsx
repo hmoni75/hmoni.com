@@ -5,7 +5,10 @@ import ContactGallery from "@/pages/contact/sections/ContactGallery";
 export default function ContactPage() {
   return (
     <>
-      <PageMeta title="H Moni - Contact" />
+      <PageMeta
+        title="Contact | H Moni"
+        description="Reach out to H Moni to discuss UI/UX design, brand identity, or full-stack web engineering projects."
+      />
       <ContactForm />
       <ContactGallery />
     </>

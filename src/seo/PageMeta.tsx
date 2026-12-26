@@ -5,13 +5,15 @@ type Props = {
   description?: string;
   image?: string;
   url?: string;
+  noindex?: boolean;
 };
 
 export default function PageMeta({
   title,
   description = "H Moni — Official Portfolio & Creative Studio. Crafting high-performance digital experiences, UI/UX design, brand strategy, and modern web engineering.",
-  image = "https://hmoni.com/assets/imgs/template/logo/favicon.svg",
-  url = "https://hmoni.com",
+  image = "https://hmoni.com/assets/imgs/template/logo/logo-w-lg.png",
+  url,
+  noindex = false,
 }: Props) {
   useEffect(() => {
     // 1. Dynamic Page Title
@@ -19,6 +21,23 @@ export default function PageMeta({
       ? title
       : `${title} | H Moni`;
     document.title = formattedTitle;
+
+    const currentPath =
+      typeof window !== "undefined" && window.location.pathname !== "/"
+        ? window.location.pathname
+        : "";
+    const resolvedUrl = url || `https://hmoni.com${currentPath}`;
+
+    // Canonical link element
+    let canonical = document.querySelector(
+      'link[rel="canonical"]',
+    ) as HTMLLinkElement | null;
+    if (!canonical) {
+      canonical = document.createElement("link");
+      canonical.setAttribute("rel", "canonical");
+      document.head.appendChild(canonical);
+    }
+    canonical.setAttribute("href", resolvedUrl);
 
     // Helper to safely set meta tag content
     const setMeta = (attrName: string, attrVal: string, content: string) => {
@@ -44,7 +63,9 @@ export default function PageMeta({
     setMeta(
       "name",
       "robots",
-      "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1",
+      noindex
+        ? "noindex, nofollow"
+        : "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1",
     );
 
     // 3. OpenGraph Social Auto-Marketing Tags (Facebook, LinkedIn, WhatsApp)
@@ -53,7 +74,7 @@ export default function PageMeta({
     setMeta("property", "og:description", description);
     setMeta("property", "og:type", "website");
     setMeta("property", "og:image", image);
-    setMeta("property", "og:url", url);
+    setMeta("property", "og:url", resolvedUrl);
 
     // 4. Twitter Cards Auto-Marketing Meta Tags
     setMeta("name", "twitter:card", "summary_large_image");
@@ -62,7 +83,7 @@ export default function PageMeta({
     setMeta("name", "twitter:title", formattedTitle);
     setMeta("name", "twitter:description", description);
     setMeta("name", "twitter:image", image);
-  }, [title, description, image, url]);
+  }, [title, description, image, url, noindex]);
 
   return null;
 }

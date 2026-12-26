@@ -1,4 +1,3 @@
-import { Link } from "react-router-dom";
 import RevealText from "@/shared/effects/RevealText";
 
 // Services details Section 4 - My approach (4 step cards)
@@ -84,17 +83,14 @@ export default function Section4() {
                     </div>
                 </div>
                 <div className="row g-3 pt-100">
-                    {STEPS.map((step, i) => (
-                        <div key={i} className="col-xxl-3 col-md-6">
+                    {STEPS.map((step) => (
+                        <div key={step.num} className="col-xxl-3 col-md-6">
                             <div className={step.cardClass}>
-                                <Link to="#" className="p-absolute top-0 left-0 w-100 h-100" />
                                 <div className="at-service-card-content m-lg-5 m-4">
                                     <div className="at-service-card-number">
                                         <h6 className="fw-600 neutral-300">[{step.num}]</h6>
                                     </div>
-                                    <h4 className="mt-3 fw-600">
-                                        <Link to="#">{step.title}</Link>
-                                    </h4>
+                                    <h4 className="mt-3 fw-600">{step.title}</h4>
                                     <div className="at-service-card-description">
                                         <p className="mb-0 neutral-900">{step.description}</p>
                                     </div>
@@ -102,9 +98,11 @@ export default function Section4() {
                                         <img
                                             className="img-cover rounded-2"
                                             src={step.img}
-                                            alt="H Moni"
+                                            alt={`${step.title} strategy step`}
                                             width={400}
-                                            height={280} loading="lazy" />
+                                            height={280}
+                                            loading="lazy"
+                                        />
                                     </div>
                                 </div>
                             </div>

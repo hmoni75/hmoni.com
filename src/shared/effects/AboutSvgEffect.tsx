@@ -2,16 +2,10 @@ import { useEffect, useRef } from "react";
 
 const SELECTOR = ".at-about-svg-wrap";
 
-type ScrollTriggerInstance = { kill?: () => void };
+type GsapContext = { revert: () => void };
 
-/**
- * GSAP ScrollTrigger animation for .at-about-svg-wrap:
- * - 1st SVG: from x -100px, transformOrigin left center
- * - 2nd SVG: from y -100px, transformOrigin center center
- * - 3rd SVG: from x 100px, transformOrigin right center
- */
 export default function AboutSvgEffect() {
-  const triggersRef = useRef<ScrollTriggerInstance[]>([]);
+  const ctxRef = useRef<GsapContext | null>(null);
 
   useEffect(() => {
     let mounted = true;
@@ -23,70 +17,79 @@ export default function AboutSvgEffect() {
 
       if (!mounted) return;
 
-      const wraps = document.querySelectorAll<HTMLElement>(SELECTOR);
-      const triggers: ScrollTriggerInstance[] = [];
+      const ctx = (
+        gsap as unknown as { context: (fn: () => void) => GsapContext }
+      ).context(() => {
+        const wraps = document.querySelectorAll<HTMLElement>(SELECTOR);
 
-      wraps.forEach((svgWrap) => {
-        if (svgWrap.hasAttribute("data-about-svg-done")) return;
-        const svgLeft = svgWrap.querySelector<SVGSVGElement>("svg:nth-child(1)");
-        const svgCenter = svgWrap.querySelector<SVGSVGElement>("svg:nth-child(2)");
-        const svgRight = svgWrap.querySelector<SVGSVGElement>("svg:nth-child(3)");
+        wraps.forEach((svgWrap) => {
+          if (svgWrap.hasAttribute("data-about-svg-done")) return;
+          const svgLeft =
+            svgWrap.querySelector<SVGSVGElement>("svg:nth-child(1)");
+          const svgCenter =
+            svgWrap.querySelector<SVGSVGElement>("svg:nth-child(2)");
+          const svgRight =
+            svgWrap.querySelector<SVGSVGElement>("svg:nth-child(3)");
 
-        const stOpts = {
-          trigger: svgWrap,
-          start: "top 90%",
-          end: "bottom center",
-          scrub: 1,
-        };
+          const stOpts = {
+            trigger: svgWrap,
+            start: "top 90%",
+            end: "bottom center",
+            scrub: 1,
+          };
 
-        if (svgLeft) {
-          const tween = gsap.from(svgLeft, {
-            transformOrigin: "left center",
-            duration: 1,
-            ease: "power2.out",
-            x: "-100px",
-            scrollTrigger: stOpts,
-          });
-          if (tween.scrollTrigger) triggers.push(tween.scrollTrigger);
-        }
+          if (svgLeft) {
+            gsap.from(svgLeft, {
+              transformOrigin: "left center",
+              duration: 1,
+              ease: "power2.out",
+              x: "-100px",
+              scrollTrigger: stOpts,
+            });
+          }
 
-        if (svgCenter) {
-          const tween = gsap.from(svgCenter, {
-            transformOrigin: "center center",
-            duration: 1,
-            ease: "power2.out",
-            y: "-100px",
-            scrollTrigger: stOpts,
-          });
-          if (tween.scrollTrigger) triggers.push(tween.scrollTrigger);
-        }
+          if (svgCenter) {
+            gsap.from(svgCenter, {
+              transformOrigin: "center center",
+              duration: 1,
+              ease: "power2.out",
+              y: "-100px",
+              scrollTrigger: stOpts,
+            });
+          }
 
-        if (svgRight) {
-          const tween = gsap.from(svgRight, {
-            transformOrigin: "right center",
-            duration: 1,
-            ease: "power2.out",
-            x: "100px",
-            scrollTrigger: stOpts,
-          });
-          if (tween.scrollTrigger) triggers.push(tween.scrollTrigger);
-        }
+          if (svgRight) {
+            gsap.from(svgRight, {
+              transformOrigin: "right center",
+              duration: 1,
+              ease: "power2.out",
+              x: "100px",
+              scrollTrigger: stOpts,
+            });
+          }
 
-        svgWrap.setAttribute("data-about-svg-done", "true");
+          svgWrap.setAttribute("data-about-svg-done", "true");
+        });
       });
 
-      triggersRef.current = triggers;
+      if (!mounted) {
+        ctx.revert();
+        return;
+      }
+      ctxRef.current = ctx;
     };
 
     requestAnimationFrame(() => {
-      requestAnimationFrame(() => init());
+      requestAnimationFrame(() => void init());
     });
 
     return () => {
       mounted = false;
-      triggersRef.current.forEach((t) => t.kill?.());
-      triggersRef.current = [];
-      document.querySelectorAll(SELECTOR).forEach((el) => el.removeAttribute("data-about-svg-done"));
+      ctxRef.current?.revert();
+      ctxRef.current = null;
+      document
+        .querySelectorAll(SELECTOR)
+        .forEach((el) => el.removeAttribute("data-about-svg-done"));
     };
   }, []);
 

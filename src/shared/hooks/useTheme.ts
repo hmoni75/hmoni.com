@@ -2,8 +2,21 @@ import { useState, useEffect, useCallback } from "react";
 
 type Theme = "light" | "dark";
 
+const readInitialTheme = (): Theme => {
+    if (typeof window === "undefined") return "dark";
+    try {
+        const applied = document.documentElement.getAttribute("data-bs-theme") as Theme | null;
+        if (applied === "light" || applied === "dark") return applied;
+        const stored = localStorage.getItem("theme") as Theme | null;
+        if (stored === "light" || stored === "dark") return stored;
+        return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    } catch {
+        return "dark";
+    }
+};
+
 export const useTheme = () => {
-    const [theme, setTheme] = useState<Theme>("light");
+    const [theme, setTheme] = useState<Theme>(readInitialTheme);
     const [isMounted, setIsMounted] = useState(false);
 
     // Persist + apply — only called from user actions (toggle / setThemeMode).
@@ -20,24 +33,9 @@ export const useTheme = () => {
     }, []);
 
     useEffect(() => {
-        // Read the current theme from the DOM (set by theme-init.js / ThemeRouteSync).
-        // No write to localStorage here.
-        const readCurrent = (): Theme => {
-            if (typeof window === "undefined") return "light";
-            try {
-                const applied = document.documentElement.getAttribute("data-bs-theme") as Theme | null;
-                if (applied === "light" || applied === "dark") return applied;
-                const stored = localStorage.getItem("theme") as Theme | null;
-                if (stored === "light" || stored === "dark") return stored;
-                return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-            } catch {
-                return "light";
-            }
-        };
-
         queueMicrotask(() => {
             setIsMounted(true);
-            setTheme(readCurrent());
+            setTheme(readInitialTheme());
         });
 
         // Keep React state in sync when another source (e.g. ThemeRouteSync on

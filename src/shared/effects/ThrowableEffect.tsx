@@ -42,7 +42,8 @@ const loadScript = (src: string) =>
 
 export default function ThrowableEffect() {
     useEffect(() => {
-        if (!document.querySelector("[data-t-throwable-scene]")) return;
+        const sceneEl = document.querySelector("[data-t-throwable-scene]");
+        if (!sceneEl) return;
 
         let cancelled = false;
 
@@ -62,8 +63,6 @@ export default function ThrowableEffect() {
                 return;
             }
 
-            // throwable.js auto-inits via $(document).ready, but on client-side route
-            // changes that callback may not fire — call init manually for idempotency.
             const w = window as WindowWithGlobals;
             const $ = w.jQuery;
             if ($ && $.fn && typeof $.fn.tThrowable === "function") {
@@ -73,6 +72,13 @@ export default function ThrowableEffect() {
 
         return () => {
             cancelled = true;
+            const w = window as WindowWithGlobals & {
+                jQuery?: (el: Element) => {
+                    data?: (key: string) => { destroy?: () => void } | undefined;
+                };
+            };
+            const plugin = w.jQuery?.(sceneEl)?.data?.("plugin_tThrowable");
+            plugin?.destroy?.();
         };
     }, []);
 

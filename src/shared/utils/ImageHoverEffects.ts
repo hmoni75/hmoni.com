@@ -87,7 +87,7 @@ function addCustomCSS() {
     document.head.appendChild(style);
 }
 
-export default function useImageHoverEffects() {
+export default function useImageHoverEffects(routeKey?: string) {
     useEffect(() => {
         if (typeof window === "undefined") return;
 
@@ -125,5 +125,5 @@ export default function useImageHoverEffects() {
             window.removeEventListener("load", handleLoad);
             cleanupFunctions.forEach((cleanup) => cleanup());
         };
-    }, []);
+    }, [routeKey]);
 }

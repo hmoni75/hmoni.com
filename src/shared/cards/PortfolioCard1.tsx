@@ -1,20 +1,30 @@
 import { Link } from "react-router-dom";
+import { ensureVisibleDataImage } from "@/services/api";
 
 export type PortfolioCard1Tag = {
   label: string;
-  href: string;
+  href?: string;
 };
 
 export type PortfolioCard1Props = {
   link: string;
   img: string;
+  fallbackImg?: string;
   title: string;
   description: string;
   tags: PortfolioCard1Tag[];
   classList?: string;
 };
 
-export default function PortfolioCard1({ link, img, title, description, tags, classList = "" }: PortfolioCard1Props) {
+export default function PortfolioCard1({
+  link,
+  img,
+  fallbackImg = "/assets/imgs/pages/img-11.webp",
+  title,
+  description,
+  tags,
+  classList = "",
+}: PortfolioCard1Props) {
   return (
     <div className={`${classList} mg-portfolio-item anim-zoomin-wrap`}>
       <div className="mg-portfolio-thumb anim-zoomin not-hide-cursor">
@@ -30,6 +40,12 @@ export default function PortfolioCard1({ link, img, title, description, tags, cl
             data-parallax-speed="0.45"
             data-parallax-range="100"
             className="img-cover"
+            onLoad={(e) => ensureVisibleDataImage(e.currentTarget, fallbackImg)}
+            onError={(e) => {
+              if (e.currentTarget.src !== window.location.origin + fallbackImg) {
+                e.currentTarget.src = fallbackImg;
+              }
+            }}
           />
         </Link>
         <div className="mg-portfolio-content cs-portfolio-content d-flex align-items-center flex-wrap flex-md-nowrap justify-content-between">
@@ -44,10 +60,14 @@ export default function PortfolioCard1({ link, img, title, description, tags, cl
           <div className="cs-portfolio-tag">
             <ul className="d-flex justify-content-md-end flex-wrap text-nowrap">
               {tags.map((tag, i) => (
-                <li key={i}>
-                  <a href={tag.href} onClick={(e) => e.preventDefault()}>
-                    {tag.label}
-                  </a>
+                <li key={`${tag.label}-${i}`}>
+                  {tag.href && tag.href !== "#" ? (
+                    <Link to={tag.href}>{tag.label}</Link>
+                  ) : (
+                    <span className="d-inline-block px-3 py-1 rounded-pill border-100 fz-font-sm">
+                      {tag.label}
+                    </span>
+                  )}
                 </li>
               ))}
             </ul>

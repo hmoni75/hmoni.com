@@ -15,10 +15,10 @@ export default function MainLayout() {
   // Reset scroll on SPA route change. MainLayout is not remounted between sibling
   // routes, so without this the new page inherits the previous page's scroll offset
   // and you land mid-page (or at the very bottom, footer already on screen).
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: "instant" });
-  }, [pathname]);
+  }, [pathname, search]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {

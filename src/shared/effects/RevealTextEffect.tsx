@@ -52,9 +52,11 @@ function initTextScaleAnim(
 
   headings.forEach((heading) => {
     if (!heading) return;
-    if (heading.hasAttribute(doneAttr) || heading.querySelector(".at-letter-span")) return;
+    if (heading.hasAttribute(doneAttr)) return;
 
-    wrapHeadingInWordLetterSpans(heading);
+    if (!heading.querySelector(".at-letter-span")) {
+      wrapHeadingInWordLetterSpans(heading);
+    }
     heading.setAttribute(doneAttr, "true");
 
     const letters = heading.querySelectorAll<HTMLElement>(".at-letter-span");
@@ -88,6 +90,10 @@ function initTitleText() {
   const titleElements = document.querySelectorAll<HTMLElement>(TITLE_TEXT_SELECTOR);
   titleElements.forEach((textEl) => {
     if (textEl.hasAttribute(TITLE_TEXT_DONE_ATTR)) return;
+    if (textEl.querySelector(".char")) {
+      textEl.setAttribute(TITLE_TEXT_DONE_ATTR, "true");
+      return;
+    }
     const text = textEl.textContent?.trim() ?? "";
     textEl.setAttribute("aria-label", text);
     const html = [...text]
@@ -124,15 +130,15 @@ export default function RevealTextEffect() {
 
         el.setAttribute("data-reveal-text-done", "true");
 
-        gsap.set(chars, { opacity: 0.3, x: -7 });
+        gsap.set(chars, { opacity: 0.65, x: -4 });
 
         const anim = gsap.to(chars, {
           x: 0,
           y: 0,
           opacity: 1,
-          duration: 0.7,
-          stagger: 0.02,
-          scrollTrigger: { trigger: el, start: "top 80%", end: "top 20%", scrub: 1 },
+          duration: 0.6,
+          stagger: 0.015,
+          scrollTrigger: { trigger: el, start: "top 92%", end: "top 45%", scrub: 0.8 },
         });
 
         if (anim.scrollTrigger) triggers.push(anim.scrollTrigger);
@@ -156,7 +162,7 @@ export default function RevealTextEffect() {
     requestAnimationFrame(() => {
       requestAnimationFrame(() => {
         initTitleText();
-        init();
+        void init();
       });
     });
 

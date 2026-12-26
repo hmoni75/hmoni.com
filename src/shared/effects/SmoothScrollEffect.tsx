@@ -18,7 +18,7 @@ type ScrollSmootherInstance = {
  */
 export default function SmoothScrollEffect() {
   const scrollSmootherRef = useRef<ScrollSmootherInstance | null>(null);
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
 
   // One-time init of ScrollSmoother.
   useEffect(() => {
@@ -52,7 +52,6 @@ export default function SmoothScrollEffect() {
           ignoreMobileResize: true,
         });
       }
-
     };
 
     void init();
@@ -64,9 +63,7 @@ export default function SmoothScrollEffect() {
     };
   }, []);
 
-  // Re-scan `[data-speed]` / `[data-lag]` only on SUBSEQUENT route changes (not the initial
-  // render — `effects: true` at create time already scanned). ScrollSmoother only auto-scans
-  // once, so SPA navigation needs us to re-apply manually for the new page's sections.
+  // Re-scan `[data-speed]` / `[data-lag]` and reset smooth scroll offset on route/query changes.
   const firstRenderRef = useRef(true);
   useEffect(() => {
     if (firstRenderRef.current) {
@@ -78,18 +75,22 @@ export default function SmoothScrollEffect() {
 
     const apply = () => {
       if (cancelled) return;
-      const smoother = scrollSmootherRef.current;
+      const smoother = scrollSmootherRef.current as
+        | (ScrollSmootherInstance & { scrollTo?: (target: number, smooth?: boolean) => void })
+        | null;
       if (!smoother?.effects) {
         if (attempts++ < 60) requestAnimationFrame(apply);
         return;
       }
+      smoother.scrollTo?.(0, false);
       const els = Array.from(
         document.querySelectorAll<HTMLElement>(
           "#smooth-content [data-speed], #smooth-content [data-lag]",
         ),
       );
-      if (els.length === 0) return;
-      smoother.effects(els, { refresh: false });
+      if (els.length > 0) {
+        smoother.effects(els, { refresh: false });
+      }
       smoother.refresh?.(true);
     };
 
@@ -97,7 +98,7 @@ export default function SmoothScrollEffect() {
     return () => {
       cancelled = true;
     };
-  }, [pathname]);
+  }, [pathname, search]);
 
   return null;
 }

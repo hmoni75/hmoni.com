@@ -1,7 +1,12 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import RevealText from "@/shared/effects/RevealText";
-import { getProjects, Project } from "@/services/api";
+import {
+  ensureVisibleDataImage,
+  getImgSrc,
+  getProjects,
+  type Project,
+} from "@/services/api";
 
 const ARROW_ICON = (
   <svg
@@ -10,6 +15,7 @@ const ARROW_ICON = (
     height="15"
     viewBox="0 0 16 15"
     fill="none"
+    aria-hidden="true"
   >
     <path
       d="M0.0001297 8.99993L0 3.00407e-05L2 0L2.0001 6.99993L12.1719 7.00003L8.22224 3.05027L9.63644 1.63606L16.0003 8.00003L9.63644 14.364L8.22224 12.9497L12.1719 9.00003L0.0001297 8.99993Z"
@@ -17,6 +23,13 @@ const ARROW_ICON = (
     />
   </svg>
 );
+
+const FALLBACK_COVERS = [
+  "/assets/imgs/pages/img-11.webp",
+  "/assets/imgs/pages/img-12.webp",
+  "/assets/imgs/pages/img-13.webp",
+  "/assets/imgs/pages/home-13/sec-3-img-1.webp",
+];
 
 const getInitialCache = (): Project[] => {
   try {
@@ -56,24 +69,6 @@ export default function Section3() {
     };
   }, []);
 
-  const getImgSrc = (img?: string) => {
-    if (!img) return "/assets/imgs/pages/home-13/sec-3-img-1.webp";
-    if (
-      img.startsWith("http://") ||
-      img.startsWith("https://") ||
-      img.startsWith("data:")
-    ) {
-      return img;
-    }
-    if (img.startsWith("/")) {
-      return img;
-    }
-    if (img.startsWith("uploads/") || img.startsWith("storage/")) {
-      return `https://manage.hmoni.com/${img}`;
-    }
-    return `/assets/imgs/pages/home-13/${img}`;
-  };
-
   return (
     <section className="sec-3-home-13" aria-label="Selected Projects">
       <style>{`
@@ -111,7 +106,7 @@ export default function Section3() {
             <h2 className="sec-3-home-13__title mb-0 reveal-text">
               <RevealText>Recent works that define </RevealText>
               <span className="sec-3-home-13__title-italic">
-                <RevealText>my architectural vision.</RevealText>
+                <RevealText>my creative &amp; engineering craft.</RevealText>
               </span>
             </h2>
           </div>
@@ -122,13 +117,21 @@ export default function Section3() {
             data-fade-from="bottom"
             data-ease="bounce"
           >
-            <Link className="at-btn-circle" to="/portfolio">
+            <Link
+              className="at-btn-circle"
+              to="/portfolio"
+              aria-label="View latest projects"
+            >
               {ARROW_ICON}
             </Link>
             <Link className="at-btn z-index-1" to="/portfolio">
               View latest projects
             </Link>
-            <Link className="at-btn-circle" to="/portfolio">
+            <Link
+              className="at-btn-circle"
+              to="/portfolio"
+              aria-label="View latest projects"
+            >
               {ARROW_ICON}
             </Link>
           </div>
@@ -141,62 +144,73 @@ export default function Section3() {
               <div className="proj-skeleton-card"></div>
             </div>
           ) : (
-            projects.map((p, i) => (
-              <article key={p.id || i} className="sec-3-home-13__card">
-                <div className="sec-3-home-13__card-meta">
-                  <p className="sec-3-home-13__card-loc mb-0">
-                    {p.location || "GLOBAL — 2024"}
-                  </p>
-                  <h3 className="sec-3-home-13__card-title mb-0 reveal-text">
-                    <RevealText>{p.title}</RevealText>
-                  </h3>
+            projects.map((p, i) => {
+              const detailHref = `/portfolio-details-1?id=${p.id || i + 1}`;
+              const fallbackImg = FALLBACK_COVERS[i % FALLBACK_COVERS.length];
+              return (
+                <article key={p.id || i} className="sec-3-home-13__card">
+                  <div className="sec-3-home-13__card-meta">
+                    <p className="sec-3-home-13__card-loc mb-0">
+                      {p.location || "GLOBAL — 2025"}
+                    </p>
+                    <h3 className="sec-3-home-13__card-title mb-0 reveal-text">
+                      <RevealText>{p.title}</RevealText>
+                    </h3>
+                    <Link className="sec-3-home-13__card-link" to={detailHref}>
+                      <span>VIEW DETAILS</span>
+                      <span
+                        className="sec-3-home-13__card-link-dots"
+                        aria-hidden="true"
+                      >
+                        • • •
+                      </span>
+                    </Link>
+                  </div>
                   <Link
-                    className="sec-3-home-13__card-link"
-                    to={p.link || "/portfolio-details-1"}
+                    className="sec-3-home-13__card-media anim-zoomin-wrap"
+                    to={detailHref}
                   >
-                    <span>VIEW DETAILS</span>
-                    <span
-                      className="sec-3-home-13__card-link-dots"
-                      aria-hidden="true"
-                    >
-                      • • •
-                    </span>
+                    <img
+                      className="anim-zoomin"
+                      data-speed=".8"
+                      src={getImgSrc(p.img, fallbackImg)}
+                      alt={p.title}
+                      onLoad={(e) =>
+                        ensureVisibleDataImage(e.currentTarget, fallbackImg)
+                      }
+                      onError={(e) => {
+                        if (
+                          e.currentTarget.src !==
+                          window.location.origin + fallbackImg
+                        ) {
+                          e.currentTarget.src = fallbackImg;
+                        }
+                      }}
+                    />
                   </Link>
-                </div>
-                <Link
-                  className="sec-3-home-13__card-media anim-zoomin-wrap"
-                  to={p.link || "/portfolio-details-1"}
-                >
-                  <img
-                    className="anim-zoomin"
-                    data-speed=".8"
-                    src={getImgSrc(p.img)}
-                    alt={p.title}
-                    loading="lazy"
-                  />
-                </Link>
-                <div className="sec-3-home-13__card-info">
-                  <p className="sec-3-home-13__card-desc mb-0">
-                    {p.description ||
-                      "Bespoke digital architecture and engineering."}
-                  </p>
-                  <dl className="sec-3-home-13__card-specs mb-0">
-                    <div className="sec-3-home-13__card-row">
-                      <dt>CATEGORY</dt>
-                      <dd>{p.category || "Residential"}</dd>
-                    </div>
-                    <div className="sec-3-home-13__card-row">
-                      <dt>SIZE</dt>
-                      <dd>{p.size || "Custom System"}</dd>
-                    </div>
-                    <div className="sec-3-home-13__card-row">
-                      <dt>SERVICE</dt>
-                      <dd>{p.service || "Engineering"}</dd>
-                    </div>
-                  </dl>
-                </div>
-              </article>
-            ))
+                  <div className="sec-3-home-13__card-info">
+                    <p className="sec-3-home-13__card-desc mb-0">
+                      {p.description ||
+                        "Bespoke digital product design and full-stack engineering."}
+                    </p>
+                    <dl className="sec-3-home-13__card-specs mb-0">
+                      <div className="sec-3-home-13__card-row">
+                        <dt>CATEGORY</dt>
+                        <dd>{p.category || "UI / UX Design"}</dd>
+                      </div>
+                      <div className="sec-3-home-13__card-row">
+                        <dt>SCOPE</dt>
+                        <dd>{p.size || "Design & Build"}</dd>
+                      </div>
+                      <div className="sec-3-home-13__card-row">
+                        <dt>SERVICE</dt>
+                        <dd>{p.service || "Full-Stack Engineering"}</dd>
+                      </div>
+                    </dl>
+                  </div>
+                </article>
+              );
+            })
           )}
         </div>
       </div>

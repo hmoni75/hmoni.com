@@ -1,23 +1,19 @@
-import { createContext, type ReactNode, type RefObject, useContext, useRef } from "react";
-
-type MobileMenuCloneContextValue = {
-  menuSourceRef: RefObject<HTMLUListElement | null>;
-  offcanvasRootRef: RefObject<HTMLDivElement | null>;
-};
-
-const MobileMenuCloneContext = createContext<MobileMenuCloneContextValue | null>(null);
+import { type ReactNode, useRef } from "react";
+import {
+  MobileMenuCloneContext,
+  type MobileMenuCloneContextValue,
+  useMobileMenuCloneRefs,
+} from "@/shared/mobile-menu/useMobileMenuCloneRefs";
 
 export function MobileMenuCloneProvider({ children }: { children: ReactNode }) {
   const menuSourceRef = useRef<HTMLUListElement>(null);
   const offcanvasRootRef = useRef<HTMLDivElement>(null);
   const value: MobileMenuCloneContextValue = { menuSourceRef, offcanvasRootRef };
-  return <MobileMenuCloneContext.Provider value={value}>{children}</MobileMenuCloneContext.Provider>;
-}
-
-export function useMobileMenuCloneRefs() {
-  const ctx = useContext(MobileMenuCloneContext);
-  if (!ctx) throw new Error("useMobileMenuCloneRefs must be used within MobileMenuCloneProvider");
-  return ctx;
+  return (
+    <MobileMenuCloneContext.Provider value={value}>
+      {children}
+    </MobileMenuCloneContext.Provider>
+  );
 }
 
 /** Root desktop menu list; ref is used by MenuClone instead of document.querySelector. */

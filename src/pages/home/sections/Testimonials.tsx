@@ -1,12 +1,45 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import Swiper from "swiper";
 import { Autoplay, Controller } from "swiper/modules";
 import RevealText from "@/shared/effects/RevealText";
+import { getTestimonials, type Testimonial } from "@/services/api";
 
-const TESTIMONIALS = [
-    { img: "sec-7-client-1.webp", text: "The team didn't just design a house; they sculpted a sanctuary of light. Their mastery of Minimalist Volumes and natural integration transformed our vision into a structural masterpiece that feels both modern and timeless.", name: "Julian Thorne", project: "The Obsidian Villa" },
-    { img: "sec-7-client-2.webp", text: "From the first sketch to the final stone, the studio handled our atrium with extraordinary care. Their balance of cedar warmth, water reflections, and seasonal light turned a wellness retreat into a quiet poem you can walk through.", name: "Mariko Hayashi", project: "Atrium of Quiet Light" },
-    { img: "sec-7-client-3.webp", text: "We needed a civic landmark, not just a building. The pavilion they delivered redefined the skyline and gave the city a new public room. Every detail, down to the travertine joints, speaks of patience and conviction.", name: "Elena Conti", project: "Stratum Cultural Pavilion" },
+type SlideItem = {
+    img: string;
+    fallbackImg: string;
+    text: string;
+    name: string;
+    project: string;
+};
+
+const FALLBACK_PORTRAITS = [
+    "/assets/imgs/pages/img-130.webp",
+    "/assets/imgs/pages/img-131.webp",
+    "/assets/imgs/pages/img-132.webp",
+];
+
+const DEFAULT_SLIDES: SlideItem[] = [
+    {
+        img: "/assets/imgs/pages/home-13/sec-7-client-1.webp",
+        fallbackImg: FALLBACK_PORTRAITS[0],
+        text: "H Moni didn't just redesign our interface; they architected a complete digital product experience. Their command of typography, clean UX flows, and React performance doubled our qualified conversions within weeks.",
+        name: "Alexander Wright",
+        project: "Noirform Studio",
+    },
+    {
+        img: "/assets/imgs/pages/home-13/sec-7-client-2.webp",
+        fallbackImg: FALLBACK_PORTRAITS[1],
+        text: "From the first Figma wireframe to production TypeScript code, every sprint ran with remarkable clarity. Complex multi-step workflows now feel effortless for our customers across desktop and mobile.",
+        name: "Elena Rostova",
+        project: "Nebula Labs",
+    },
+    {
+        img: "/assets/imgs/pages/home-13/sec-7-client-3.webp",
+        fallbackImg: FALLBACK_PORTRAITS[2],
+        text: "We needed a flagship web presence that balanced expressive brand storytelling with sub-second load times. Every micro-interaction and component in the system speaks of precision and craft.",
+        name: "Marcus Vance",
+        project: "Nexora Collective",
+    },
 ];
 
 const StarSvg = (
@@ -16,21 +49,44 @@ const StarSvg = (
 );
 
 export default function Section7() {
+    const [slides, setSlides] = useState<SlideItem[]>(DEFAULT_SLIDES);
     const mediaRef = useRef<HTMLDivElement | null>(null);
     const quoteRef = useRef<HTMLDivElement | null>(null);
 
     useEffect(() => {
-        if (!mediaRef.current || !quoteRef.current) return;
+        let active = true;
+        getTestimonials()
+            .then((data: Testimonial[]) => {
+                if (!active || !Array.isArray(data) || data.length === 0) return;
+                setSlides(
+                    data.slice(0, 5).map((t, idx) => ({
+                        img: t.avatar || DEFAULT_SLIDES[idx % DEFAULT_SLIDES.length].img,
+                        fallbackImg: FALLBACK_PORTRAITS[idx % FALLBACK_PORTRAITS.length],
+                        text: t.content,
+                        name: t.author,
+                        project: t.company || t.role,
+                    })),
+                );
+            })
+            .catch(() => {});
+        return () => {
+            active = false;
+        };
+    }, []);
+
+    useEffect(() => {
+        if (!mediaRef.current || !quoteRef.current || slides.length === 0) return;
+        const canLoop = slides.length > 1;
         const media = new Swiper(mediaRef.current, {
             modules: [Autoplay, Controller],
             slidesPerView: 1,
-            loop: true,
-            autoplay: { delay: 5000, disableOnInteraction: false },
+            loop: canLoop,
+            autoplay: canLoop ? { delay: 5000, disableOnInteraction: false } : false,
         });
         const quote = new Swiper(quoteRef.current, {
             modules: [Controller],
             slidesPerView: 1,
-            loop: true,
+            loop: canLoop,
         });
         media.controller.control = quote;
         quote.controller.control = media;
@@ -38,7 +94,7 @@ export default function Section7() {
             media.destroy(true, true);
             quote.destroy(true, true);
         };
-    }, []);
+    }, [slides]);
 
     return (
         <section className="sec-7-home-13" aria-label="Testimonial">
@@ -46,9 +102,20 @@ export default function Section7() {
                 <figure className="sec-7-home-13__media mb-0">
                     <div ref={mediaRef} className="swiper sec-7-home-13__media-slider">
                         <div className="swiper-wrapper">
-                            {TESTIMONIALS.map((t, i) => (
-                                <div key={i} className="swiper-slide">
-                                    <img src={`/assets/imgs/pages/home-13/${t.img}`} alt="H Moni" loading="lazy" />
+                            {slides.map((t, i) => (
+                                <div key={`${t.name}-${i}`} className="swiper-slide">
+                                    <img
+                                        src={t.img}
+                                        alt={`${t.name} — ${t.project}`}
+                                        onError={(e) => {
+                                            if (
+                                                e.currentTarget.src !==
+                                                window.location.origin + t.fallbackImg
+                                            ) {
+                                                e.currentTarget.src = t.fallbackImg;
+                                            }
+                                        }}
+                                    />
                                 </div>
                             ))}
                         </div>
@@ -65,14 +132,14 @@ export default function Section7() {
                             <RevealText>Kind words from the people I&rsquo;ve worked with</RevealText>
                         </h2>
                         <p className="sec-7-home-13__lede mb-0 at_fade_anim">
-                            See how I&rsquo;ve shaped brands through strategic insight, daring design, and high-impact work that resonates with audiences and delivers lasting results.
+                            See how I&rsquo;ve shaped brands through strategic insight, daring design, and high-impact engineering that resonates with audiences and delivers lasting results.
                         </p>
                     </div>
 
                     <div ref={quoteRef} className="swiper sec-7-home-13__quote-slider">
                         <div className="swiper-wrapper">
-                            {TESTIMONIALS.map((t, i) => (
-                                <div key={i} className="swiper-slide">
+                            {slides.map((t, i) => (
+                                <div key={`${t.name}-quote-${i}`} className="swiper-slide">
                                     <blockquote className="sec-7-home-13__quote">
                                         <span className="sec-7-home-13__quote-mark" aria-hidden="true">&ldquo;</span>
                                         <p className="sec-7-home-13__quote-text mb-0">{t.text}</p>

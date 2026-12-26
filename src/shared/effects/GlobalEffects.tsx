@@ -19,21 +19,18 @@ import CarouselTickerEffect from "@/shared/effects/CarouselTickerEffect";
 import TextScrambleEffect from "@/shared/effects/TextScrambleEffect";
 import AnimZoominEffect from "@/shared/effects/AnimZoominEffect";
 import Home12Sec2StackEffect from "@/shared/effects/Home12Sec2StackEffect";
-import CursorTrailEffect from "@/shared/effects/CursorTrailEffect";
 
 /**
- * Remount effects on route change so new page DOM is initialized.
- * Mirrors Next.js `components/layout/ClientEffects.tsx`.
- * SPA navigation doesn't remount MainLayout like Next App Router does, so we key by pathname.
+ * Remount effects on route and query change so new page DOM is initialized.
  */
 export default function GlobalEffects() {
   const location = useLocation();
-  const key = location.pathname;
+  const key = `${location.pathname}${location.search}`;
 
-  // Hook-based effects: bind document-level handlers fresh on each route.
-  useDataBackground();
+  // Hook-based effects: bind handlers fresh on each route transition.
+  useDataBackground(key);
   useCollapse();
-  useImageHoverEffects();
+  useImageHoverEffects(key);
 
   return (
     <>
@@ -54,7 +51,6 @@ export default function GlobalEffects() {
       <TextScrambleEffect key={`text-scramble-${key}`} />
       <AnimZoominEffect key={`anim-zoomin-${key}`} />
       <Home12Sec2StackEffect key={`h12s2stack-${key}`} />
-      <CursorTrailEffect key={`cursor-trail-${key}`} />
     </>
   );
 }

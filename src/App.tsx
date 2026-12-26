@@ -27,8 +27,6 @@ export default function App() {
         <Route path="/pricing" element={<PricingPage />} />
         <Route path="/contact" element={<ContactPage />} />
         <Route path="/contact-2" element={<Contact2Page />} />
-      </Route>
-      <Route element={<MainLayout />}>
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>

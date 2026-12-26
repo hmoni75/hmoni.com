@@ -30,47 +30,78 @@ const LOGO_DIMS: Record<number, { width: number; height: number }> = {
     15: { width: 24, height: 24 },
 };
 
-const tag = (n: number, label: string, iconClass?: string) => ({
+type SkillTag = {
+    icon: string;
+    label: string;
+    width: number;
+    height: number;
+    iconClass?: string;
+};
+
+type SkillCard = {
+    thumb: string;
+    title: string;
+    tags: SkillTag[];
+    score: number;
+};
+
+const tag = (n: number, label: string, iconClass?: string): SkillTag => ({
     icon: `/assets/imgs/icons/logo-${n}.svg`,
     label,
     iconClass,
     ...LOGO_DIMS[n],
 });
 
-const SKILL_CARDS = [
+const SKILL_CARDS: SkillCard[] = [
     {
         thumb: "/assets/imgs/pages/img-148.webp",
-        title: "Languages",
-        tags: [tag(1, "Python"), tag(2, "C++"), tag(3, "JavaScript")],
+        title: "Frontend",
+        tags: [
+            { icon: "/assets/imgs/icons/tech-react.svg", label: "React & Next.js", width: 24, height: 24 },
+            { icon: "/assets/imgs/icons/tech-ts.svg", label: "TypeScript", width: 24, height: 24 },
+            tag(3, "JavaScript"),
+        ],
         score: 98,
     },
     {
         thumb: "/assets/imgs/pages/img-149.webp",
-        title: "Frameworks",
-        tags: [tag(4, "PyTorch"), tag(5, "TensorFlow"), tag(6, "Scikit-learn")],
-        score: 96,
+        title: "UI / UX Design",
+        tags: [
+            { icon: "/assets/imgs/icons/tech-figma.svg", label: "Figma", width: 24, height: 24 },
+            tag(4, "Design Systems"),
+            tag(5, "Prototyping"),
+        ],
+        score: 97,
     },
     {
         thumb: "/assets/imgs/pages/img-150.webp",
-        title: "Data",
-        tags: [tag(7, "Pandas"), tag(8, "NumPy"), tag(9, "Spark")],
-        score: 99,
+        title: "Styling & Motion",
+        tags: [
+            { icon: "/assets/imgs/icons/tech-css.svg", label: "Modern CSS", width: 24, height: 24 },
+            tag(7, "GSAP Motion"),
+            tag(8, "Framer / Webflow"),
+        ],
+        score: 96,
     },
     {
         thumb: "/assets/imgs/pages/img-151.webp",
-        title: "MLOps",
+        title: "Backend & Data",
         tags: [
-            tag(10, "Docker", "dark-mode-invert"),
-            tag(11, "Kubernetes"),
-            tag(12, "MLflow", "dark-mode-invert"),
+            { icon: "/assets/imgs/icons/tech-node.svg", label: "Node.js", width: 24, height: 24 },
+            { icon: "/assets/imgs/icons/tech-mysql.svg", label: "MySQL", width: 24, height: 24 },
+            tag(9, "REST APIs"),
         ],
-        score: 82,
+        score: 92,
     },
     {
         thumb: "/assets/imgs/pages/img-152.webp",
-        title: "Cloud",
-        tags: [tag(13, "AWS"), tag(14, "GCP"), tag(15, "Azure")],
-        score: 86,
+        title: "Cloud & Delivery",
+        tags: [
+            tag(10, "Docker", "dark-mode-invert"),
+            tag(13, "Vercel & Cloud"),
+            tag(14, "CI / Git"),
+        ],
+        score: 94,
     },
 ];
 
@@ -96,7 +127,7 @@ export default function AboutSkills() {
                     </div>
                     <div className="col-xxl-5 col-lg-7 text-lg-end ms-auto">
                         <h6 className="fw-600 fz-font-lg">
-                            I fuse scalable AI architecture, data-driven strategy, and real-world deployment expertise to build reliable intelligent systems.
+                            I fuse expressive UI/UX craft, scalable React &amp; TypeScript architecture, and production engineering to ship high-impact digital products.
                         </h6>
                     </div>
                 </div>

@@ -29,9 +29,11 @@ export default function Section2() {
                                     <img
                                         className="invert-1"
                                         src={logo.src}
-                                        alt="image"
+                                        alt={`Partner brand logo ${i + 1}`}
                                         width={130}
-                                        height={33} loading="lazy" />
+                                        height={33}
+                                        loading="lazy"
+                                    />
                                 </span>
                             </p>
                         ))}
