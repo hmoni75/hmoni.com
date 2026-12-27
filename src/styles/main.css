@@ -5057,8 +5057,10 @@ input[type=color] {
 .sec-3-home-13__card-info {
   display: flex;
   flex-direction: column;
+  align-self: stretch;
   gap: 20px;
   padding-top: 12px;
+  padding-bottom: 4px;
   min-width: 0;
 }
 
@@ -5115,6 +5117,7 @@ input[type=color] {
 .sec-3-home-13__card-actions {
   display: flex;
   align-items: center;
+  margin-top: auto;
   padding-top: 6px;
 }
 
