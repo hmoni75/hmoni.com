@@ -163,6 +163,8 @@ export interface Testimonial {
   content: string;
   avatar: string;
   stars: number;
+  is_active?: boolean;
+  sort_order?: number;
 }
 
 export interface FaqItem {
@@ -170,6 +172,21 @@ export interface FaqItem {
   question: string;
   answer: string;
   category: string;
+  is_active?: boolean;
+  sort_order?: number;
+}
+
+export interface SocialProofSectionConfig {
+  homeTestimonialsEyebrow: string;
+  homeTestimonialsTitle: string;
+  homeTestimonialsLede: string;
+  aboutTestimonialsEyebrow: string;
+  aboutTestimonialsTitle: string;
+  homeFaqEyebrow: string;
+  homeFaqTitle: string;
+  sharedFaqEyebrow: string;
+  sharedFaqTitle: string;
+  sharedFaqLede: string;
 }
 
 export interface PricingPlan {
@@ -1219,8 +1236,30 @@ export async function getProcessSectionData(): Promise<{
 }
 
 // -------------------------------------------------------------
-// 6. TESTIMONIALS
+// 6. TESTIMONIALS & SOCIAL PROOF SECTION CONFIG
 // -------------------------------------------------------------
+export const DEFAULT_SOCIAL_PROOF_CONFIG: SocialProofSectionConfig = {
+  homeTestimonialsEyebrow: "TESTIMONIAL",
+  homeTestimonialsTitle: "Kind words from the people I’ve worked with",
+  homeTestimonialsLede:
+    "See how I’ve shaped brands through strategic insight, daring design, and high-impact work that resonates with audiences and delivers lasting results.",
+  aboutTestimonialsEyebrow: "TESTIMONIALS",
+  aboutTestimonialsTitle: "Hear From My Happy Customers",
+  homeFaqEyebrow: "FAQ",
+  homeFaqTitle: "Frequently Asked Questions.",
+  sharedFaqEyebrow: "FAQ",
+  sharedFaqTitle: "Frequently Asked Questions",
+  sharedFaqLede:
+    "Your questions about my process, services, and workflow—answered.",
+};
+
+export function readCachedSocialProofConfig(): SocialProofSectionConfig {
+  return {
+    ...DEFAULT_SOCIAL_PROOF_CONFIG,
+    ...readCache("hmoni_social_proof_config", DEFAULT_SOCIAL_PROOF_CONFIG),
+  };
+}
+
 const DEFAULT_TESTIMONIALS: Testimonial[] = [
   {
     id: 1,
@@ -1231,6 +1270,8 @@ const DEFAULT_TESTIMONIALS: Testimonial[] = [
       "H Moni delivered an exceptional digital platform that elevated our entire brand identity. Precision and speed in execution!",
     avatar: "/assets/imgs/template/avatar/avatar-6.webp",
     stars: 5,
+    is_active: true,
+    sort_order: 1,
   },
   {
     id: 2,
@@ -1241,6 +1282,8 @@ const DEFAULT_TESTIMONIALS: Testimonial[] = [
       "The attention to typography, micro-interactions, and responsive layout is world-class. Highly recommended!",
     avatar: "/assets/imgs/template/avatar/avatar-7.webp",
     stars: 5,
+    is_active: true,
+    sort_order: 2,
   },
   {
     id: 3,
@@ -1251,36 +1294,60 @@ const DEFAULT_TESTIMONIALS: Testimonial[] = [
       "A rare combination of technical expertise and artistic vision. From Figma prototypes to production React code, everything shipped seamlessly.",
     avatar: "/assets/imgs/template/avatar/avatar-8.webp",
     stars: 5,
+    is_active: true,
+    sort_order: 3,
   },
 ];
+
+function mapTestimonialsList(rawList: unknown[]): Testimonial[] {
+  return (rawList as Record<string, unknown>[])
+    .map((t, idx) => {
+      const isActive =
+        t.is_active === undefined || t.is_active === null
+          ? true
+          : t.is_active !== false &&
+            t.is_active !== 0 &&
+            t.is_active !== "0" &&
+            String(t.is_active).toLowerCase() !== "false";
+      return {
+        id: Number(t.id) || idx + 1,
+        author: String(
+          t.author || t.client_name || t.name || `Client ${idx + 1}`,
+        ).trim(),
+        role: String(t.role || t.position || t.designation || "").trim(),
+        company: String(t.company || t.client_title || "").trim(),
+        content: String(
+          t.content || t.comment || t.quote || t.description || "",
+        ).trim(),
+        avatar: String(t.avatar || t.image || t.avatar_url || "").trim(),
+        stars: Math.min(5, Math.max(1, Number(t.stars || t.rating || 5))),
+        is_active: isActive,
+        sort_order: Number(t.sort_order) || idx + 1,
+      };
+    })
+    .filter((t) => Boolean(t.content) && t.is_active !== false);
+}
+
+export function readCachedTestimonials(): Testimonial[] {
+  return readCache("hmoni_testimonials", DEFAULT_TESTIMONIALS);
+}
 
 export async function getTestimonials(): Promise<Testimonial[]> {
   for (const url of buildEndpoints("testimonials", "testimonials")) {
     try {
-      const res = await fetch(url, { headers: { Accept: "application/json" } });
+      const res = await fetch(url, {
+        cache: "no-store",
+        headers: { Accept: "application/json" },
+      });
       if (!res.ok) continue;
       const json = await res.json();
-      const rawList = Array.isArray(json)
+      const isDirectArray = Array.isArray(json);
+      const rawList = isDirectArray
         ? json
-        : json.data || json.testimonials || json.items || [];
-      if (Array.isArray(rawList) && rawList.length > 0) {
-        const mapped: Testimonial[] = rawList
-          .map((t: Record<string, unknown>, idx: number) => ({
-            id: Number(t.id) || idx + 1,
-            author: String(t.author || t.client_name || t.name || `Client ${idx + 1}`),
-            role: String(t.role || t.position || t.designation || "Client"),
-            company: String(t.company || t.client_title || ""),
-            content: String(t.content || t.comment || t.quote || t.description || ""),
-            avatar: String(
-              t.avatar ||
-                t.image ||
-                t.avatar_url ||
-                `/assets/imgs/template/avatar/avatar-${6 + (idx % 3)}.webp`,
-            ),
-            stars: Math.min(5, Math.max(1, Number(t.stars || t.rating || 5))),
-          }))
-          .filter((t) => Boolean(t.content));
-        if (mapped.length > 0) {
+        : json.items || json.data || json.testimonials || [];
+      if (Array.isArray(rawList)) {
+        const mapped = mapTestimonialsList(rawList);
+        if (mapped.length > 0 || isDirectArray) {
           writeCache("hmoni_testimonials", mapped);
           return mapped;
         }
@@ -1289,7 +1356,55 @@ export async function getTestimonials(): Promise<Testimonial[]> {
       // Try next endpoint
     }
   }
-  return readCache("hmoni_testimonials", DEFAULT_TESTIMONIALS);
+  return readCachedTestimonials();
+}
+
+export async function getTestimonialsSectionData(): Promise<{
+  items: Testimonial[];
+  config: SocialProofSectionConfig;
+}> {
+  const endpoints = buildEndpoints("testimonials", "testimonials").map((u) =>
+    u.includes("?") ? `${u}&includeConfig=1` : `${u}?includeConfig=1`,
+  );
+  for (const url of endpoints) {
+    try {
+      const res = await fetch(url, {
+        cache: "no-store",
+        headers: { Accept: "application/json" },
+      });
+      if (!res.ok) continue;
+      const json = await res.json();
+      const isDirectArray = Array.isArray(json);
+      const rawList = isDirectArray
+        ? json
+        : json.items || json.data || json.testimonials || [];
+      const hasList = Array.isArray(rawList);
+      const mapped = hasList ? mapTestimonialsList(rawList) : [];
+      const rawCfg =
+        !isDirectArray && json?.config && typeof json.config === "object"
+          ? (json.config as Partial<SocialProofSectionConfig>)
+          : null;
+
+      if (mapped.length > 0 || isDirectArray || Boolean(rawCfg)) {
+        if (hasList) writeCache("hmoni_testimonials", mapped);
+        const mergedCfg: SocialProofSectionConfig = {
+          ...readCachedSocialProofConfig(),
+          ...(rawCfg || {}),
+        };
+        if (rawCfg) writeCache("hmoni_social_proof_config", mergedCfg);
+        return {
+          items: hasList ? mapped : readCachedTestimonials(),
+          config: mergedCfg,
+        };
+      }
+    } catch {
+      // Try next endpoint
+    }
+  }
+  return {
+    items: readCachedTestimonials(),
+    config: readCachedSocialProofConfig(),
+  };
 }
 
 // -------------------------------------------------------------
@@ -1302,6 +1417,8 @@ const DEFAULT_FAQS: FaqItem[] = [
     answer:
       "Focused design or landing page sprints take 1–2 weeks, while full custom web applications and design systems typically take 3–6 weeks with clear weekly milestones.",
     category: "Timeline",
+    is_active: true,
+    sort_order: 1,
   },
   {
     id: 2,
@@ -1309,6 +1426,8 @@ const DEFAULT_FAQS: FaqItem[] = [
     answer:
       "I start with a kickoff call to align on goals, then move into structured sprints with async updates and weekly reviews so you always know what is shipping next.",
     category: "Process",
+    is_active: true,
+    sort_order: 2,
   },
   {
     id: 3,
@@ -1316,6 +1435,8 @@ const DEFAULT_FAQS: FaqItem[] = [
     answer:
       "You work directly with me from discovery through launch — no account managers, no handoff gaps, and fast turnaround.",
     category: "General",
+    is_active: true,
+    sort_order: 3,
   },
   {
     id: 4,
@@ -1323,28 +1444,53 @@ const DEFAULT_FAQS: FaqItem[] = [
     answer:
       "You receive production-ready source code, Figma design systems, deployment setup, documentation, and post-launch support.",
     category: "Delivery",
+    is_active: true,
+    sort_order: 4,
   },
 ];
+
+function mapFaqsList(rawList: unknown[]): FaqItem[] {
+  return (rawList as Record<string, unknown>[])
+    .map((f, idx) => {
+      const isActive =
+        f.is_active === undefined || f.is_active === null
+          ? true
+          : f.is_active !== false &&
+            f.is_active !== 0 &&
+            f.is_active !== "0" &&
+            String(f.is_active).toLowerCase() !== "false";
+      return {
+        id: Number(f.id) || idx + 1,
+        question: String(f.question || f.q || "").trim(),
+        answer: String(f.answer || f.a || "").trim(),
+        category: String(f.category || f.type || "General").trim(),
+        is_active: isActive,
+        sort_order: Number(f.sort_order) || idx + 1,
+      };
+    })
+    .filter((f) => Boolean(f.question) && f.is_active !== false);
+}
+
+export function readCachedFaqs(): FaqItem[] {
+  return readCache("hmoni_faqs", DEFAULT_FAQS);
+}
 
 export async function getFaqs(): Promise<FaqItem[]> {
   for (const url of buildEndpoints("faqs", "faqs")) {
     try {
-      const res = await fetch(url, { headers: { Accept: "application/json" } });
+      const res = await fetch(url, {
+        cache: "no-store",
+        headers: { Accept: "application/json" },
+      });
       if (!res.ok) continue;
       const json = await res.json();
-      const rawList = Array.isArray(json)
+      const isDirectArray = Array.isArray(json);
+      const rawList = isDirectArray
         ? json
-        : json.data || json.faqs || json.items || [];
-      if (Array.isArray(rawList) && rawList.length > 0) {
-        const mapped: FaqItem[] = rawList
-          .map((f: Record<string, unknown>, idx: number) => ({
-            id: Number(f.id) || idx + 1,
-            question: String(f.question || f.q || `Question ${idx + 1}`),
-            answer: String(f.answer || f.a || ""),
-            category: String(f.category || f.type || "General"),
-          }))
-          .filter((f) => Boolean(f.question));
-        if (mapped.length > 0) {
+        : json.items || json.data || json.faqs || [];
+      if (Array.isArray(rawList)) {
+        const mapped = mapFaqsList(rawList);
+        if (mapped.length > 0 || isDirectArray) {
           writeCache("hmoni_faqs", mapped);
           return mapped;
         }
@@ -1353,7 +1499,55 @@ export async function getFaqs(): Promise<FaqItem[]> {
       // Try next endpoint
     }
   }
-  return readCache("hmoni_faqs", DEFAULT_FAQS);
+  return readCachedFaqs();
+}
+
+export async function getFaqsSectionData(): Promise<{
+  items: FaqItem[];
+  config: SocialProofSectionConfig;
+}> {
+  const endpoints = buildEndpoints("faqs", "faqs").map((u) =>
+    u.includes("?") ? `${u}&includeConfig=1` : `${u}?includeConfig=1`,
+  );
+  for (const url of endpoints) {
+    try {
+      const res = await fetch(url, {
+        cache: "no-store",
+        headers: { Accept: "application/json" },
+      });
+      if (!res.ok) continue;
+      const json = await res.json();
+      const isDirectArray = Array.isArray(json);
+      const rawList = isDirectArray
+        ? json
+        : json.items || json.data || json.faqs || [];
+      const hasList = Array.isArray(rawList);
+      const mapped = hasList ? mapFaqsList(rawList) : [];
+      const rawCfg =
+        !isDirectArray && json?.config && typeof json.config === "object"
+          ? (json.config as Partial<SocialProofSectionConfig>)
+          : null;
+
+      if (mapped.length > 0 || isDirectArray || Boolean(rawCfg)) {
+        if (hasList) writeCache("hmoni_faqs", mapped);
+        const mergedCfg: SocialProofSectionConfig = {
+          ...readCachedSocialProofConfig(),
+          ...(rawCfg || {}),
+        };
+        if (rawCfg) writeCache("hmoni_social_proof_config", mergedCfg);
+        return {
+          items: hasList ? mapped : readCachedFaqs(),
+          config: mergedCfg,
+        };
+      }
+    } catch {
+      // Try next endpoint
+    }
+  }
+  return {
+    items: readCachedFaqs(),
+    config: readCachedSocialProofConfig(),
+  };
 }
 
 // -------------------------------------------------------------
