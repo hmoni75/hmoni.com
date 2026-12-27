@@ -23,6 +23,25 @@ const ARROW_ICON = (
   </svg>
 );
 
+const LIVE_PREVIEW_ARROW_ICON = (
+  <svg
+    xmlns="http://www.w3.org/2000/svg"
+    width="16"
+    height="16"
+    viewBox="0 0 24 24"
+    fill="none"
+    aria-hidden="true"
+  >
+    <path
+      d="M7 17L17 7M17 7H8M17 7V16"
+      stroke="currentColor"
+      strokeWidth="2.1"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </svg>
+);
+
 function formatCardMeta(p: Project): string {
   const base = (p.location || p.client || "").trim();
   const year = (p.release_date || "").trim();
@@ -30,6 +49,19 @@ function formatCardMeta(p: Project): string {
     return `${base} — ${year}`;
   }
   return base || year || "GLOBAL — 2026";
+}
+
+function resolveLivePreviewUrl(p: Project): string {
+  const raw = (p.demo_url || "").trim();
+  if (!raw || raw === "#") return "";
+  if (raw.startsWith("http://") || raw.startsWith("https://")) return raw;
+  if (
+    !raw.startsWith("/") &&
+    /^(www\.|[a-z0-9-]+(\.[a-z0-9-]+)+)(\/.*)?$/i.test(raw)
+  ) {
+    return `https://${raw}`;
+  }
+  return "";
 }
 
 export default function Section3() {
@@ -136,6 +168,21 @@ export default function Section3() {
                 p.link && p.link !== "/portfolio-details-1"
                   ? p.link
                   : `/portfolio-details-1?id=${p.id}`;
+              const livePreviewUrl = resolveLivePreviewUrl(p);
+              const clientValue = (
+                p.client ||
+                p.location ||
+                "Studio Partner"
+              ).trim();
+              const releaseDateValue = (p.release_date || "2026").trim();
+              const roleValue = (
+                p.role ||
+                p.service ||
+                p.category ||
+                "Lead Designer & Engineer"
+              ).trim();
+              const durationValue = (p.duration || p.size || "6 Weeks").trim();
+
               return (
                 <article key={p.id || i} className="sec-3-home-13__card">
                   <div className="sec-3-home-13__card-meta">
@@ -155,6 +202,7 @@ export default function Section3() {
                       </span>
                     </Link>
                   </div>
+
                   <Link
                     className="sec-3-home-13__card-media anim-zoomin-wrap"
                     to={detailLink}
@@ -167,26 +215,54 @@ export default function Section3() {
                       loading="lazy"
                     />
                   </Link>
+
                   <div className="sec-3-home-13__card-info">
                     <p className="sec-3-home-13__card-desc mb-0">
                       {p.description ||
                         p.intro ||
                         "Bespoke digital architecture and engineering."}
                     </p>
+
                     <dl className="sec-3-home-13__card-specs mb-0">
                       <div className="sec-3-home-13__card-row">
-                        <dt>CATEGORY</dt>
-                        <dd>{p.category || "UI / UX Design"}</dd>
+                        <dt>CLIENT</dt>
+                        <dd>{clientValue}</dd>
                       </div>
                       <div className="sec-3-home-13__card-row">
-                        <dt>{p.size ? "SIZE" : p.client ? "CLIENT" : "SIZE"}</dt>
-                        <dd>{p.size || p.client || "Custom System"}</dd>
+                        <dt>RELEASE DATE</dt>
+                        <dd>{releaseDateValue}</dd>
                       </div>
                       <div className="sec-3-home-13__card-row">
-                        <dt>SERVICE</dt>
-                        <dd>{p.service || p.role || "Engineering"}</dd>
+                        <dt>ROLE</dt>
+                        <dd>{roleValue}</dd>
+                      </div>
+                      <div className="sec-3-home-13__card-row">
+                        <dt>DURATION</dt>
+                        <dd>{durationValue}</dd>
                       </div>
                     </dl>
+
+                    <div className="sec-3-home-13__card-actions">
+                      {livePreviewUrl ? (
+                        <a
+                          href={livePreviewUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="sec-3-home-13__live-btn"
+                        >
+                          <span>Live Preview</span>
+                          {LIVE_PREVIEW_ARROW_ICON}
+                        </a>
+                      ) : (
+                        <Link
+                          to={detailLink}
+                          className="sec-3-home-13__live-btn"
+                        >
+                          <span>Live Preview</span>
+                          {LIVE_PREVIEW_ARROW_ICON}
+                        </Link>
+                      )}
+                    </div>
                   </div>
                 </article>
               );
