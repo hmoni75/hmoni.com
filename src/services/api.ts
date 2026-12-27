@@ -79,6 +79,16 @@ export interface HeroSectionConfig {
   heroShowCaptions: string;
 }
 
+export type SectionImageLayout = "auto" | "full" | "split" | "slider";
+
+export interface ProjectSection {
+  id: string;
+  title: string;
+  content_html: string;
+  images: string[];
+  image_layout?: SectionImageLayout;
+}
+
 export interface Project {
   id: number;
   slug?: string;
@@ -101,8 +111,10 @@ export interface Project {
   intro?: string;
   challenge?: string;
   solution?: string;
+  key_features?: string;
   outcome?: string;
   images?: string[];
+  sections?: ProjectSection[];
 }
 
 export interface Service {
@@ -527,6 +539,43 @@ const DEFAULT_PROJECTS: Project[] = [
   },
 ];
 
+function parseProjectSectionsField(
+  direct: unknown,
+  jsonStr: unknown,
+): ProjectSection[] | undefined {
+  let raw: unknown = direct;
+  if (!Array.isArray(raw) && typeof jsonStr === "string" && jsonStr.trim()) {
+    try {
+      raw = JSON.parse(jsonStr);
+    } catch {
+      raw = undefined;
+    }
+  }
+  if (!Array.isArray(raw) || raw.length === 0) return undefined;
+  const validLayouts = new Set<SectionImageLayout>([
+    "auto",
+    "full",
+    "split",
+    "slider",
+  ]);
+  const out: ProjectSection[] = [];
+  raw.forEach((item, idx) => {
+    if (!item || typeof item !== "object") return;
+    const rec = item as Record<string, unknown>;
+    const layout = String(rec.image_layout || "auto") as SectionImageLayout;
+    out.push({
+      id: String(rec.id || `sec-${idx + 1}`),
+      title: String(rec.title ?? "").trim() || `Section ${idx + 1}`,
+      content_html: String(rec.content_html ?? rec.content ?? "").trim(),
+      images: Array.isArray(rec.images)
+        ? rec.images.map((u) => String(u).trim()).filter(Boolean)
+        : [],
+      image_layout: validLayouts.has(layout) ? layout : "auto",
+    });
+  });
+  return out.length > 0 ? out : undefined;
+}
+
 function mapRawProject(p: Record<string, unknown>, idx: number): Project {
   const id = Number(p.id) || idx + 1;
   const title = String(p.title || `Project ${idx + 1}`);
@@ -580,8 +629,10 @@ function mapRawProject(p: Record<string, unknown>, idx: number): Project {
     intro: String(p.intro || p.description || p.desc || ""),
     challenge: String(p.challenge || ""),
     solution: String(p.solution || ""),
+    key_features: String(p.key_features || ""),
     outcome: String(p.outcome || ""),
     images: parseArrayField(p.images, p.images_json),
+    sections: parseProjectSectionsField(p.sections, p.sections_json),
   };
 }
 
