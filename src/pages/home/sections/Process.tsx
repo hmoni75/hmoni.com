@@ -1,31 +1,56 @@
 import { useEffect, useState } from "react";
 import RevealText from "@/shared/effects/RevealText";
-import { getProcessSteps, ProcessStep, getImgSrc } from "@/services/api";
+import {
+  getImgSrc,
+  getProcessSectionData,
+  readCachedProcessSteps,
+  readCachedServicesProcessConfig,
+  type ProcessStep,
+  type ServicesProcessSectionConfig,
+} from "@/services/api";
 
-const getInitialCache = (): ProcessStep[] => {
-  try {
-    const cached = localStorage.getItem("hmoni_process");
-    if (cached) {
-      const parsed = JSON.parse(cached);
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-    }
-  } catch {
-    // Ignore invalid cached data and fetch process steps from the API.
+const DEFAULT_HOME_PROCESS_IMGS = [
+  "/assets/imgs/pages/home-12/sec-4-process-10.png",
+  "/assets/imgs/pages/home-12/sec-4-process-12.png",
+  "/assets/imgs/pages/home-12/sec-4-process-11.png",
+  "/assets/imgs/pages/img-141.webp",
+];
+
+function resolveStepImage(step: ProcessStep, idx: number): string {
+  const raw = (step.img || step.image_url || "").trim();
+  const fallback =
+    DEFAULT_HOME_PROCESS_IMGS[idx % DEFAULT_HOME_PROCESS_IMGS.length];
+  if (!raw) return fallback;
+  if (
+    raw.startsWith("http://") ||
+    raw.startsWith("https://") ||
+    raw.startsWith("data:") ||
+    raw.startsWith("/") ||
+    raw.startsWith("uploads/") ||
+    raw.startsWith("storage/")
+  ) {
+    return getImgSrc(raw, fallback);
   }
-  return [];
-};
+  return `/assets/imgs/pages/home-12/${raw}`;
+}
 
 export default function Section4() {
-  const [steps, setSteps] = useState<ProcessStep[]>(getInitialCache);
+  const [steps, setSteps] = useState<ProcessStep[]>(readCachedProcessSteps);
+  const [config, setConfig] = useState<ServicesProcessSectionConfig>(
+    readCachedServicesProcessConfig,
+  );
 
   useEffect(() => {
     let isMounted = true;
-    getProcessSteps()
-      .then((data) => {
+    getProcessSectionData()
+      .then(({ steps: nextSteps, config: nextCfg }) => {
         if (!isMounted) return;
-        if (Array.isArray(data) && data.length > 0) {
-          setSteps(data);
-        }
+        setSteps((prev) =>
+          JSON.stringify(prev) === JSON.stringify(nextSteps) ? prev : nextSteps,
+        );
+        setConfig((prev) =>
+          JSON.stringify(prev) === JSON.stringify(nextCfg) ? prev : nextCfg,
+        );
       })
       .catch(() => {});
 
@@ -33,20 +58,6 @@ export default function Section4() {
       isMounted = false;
     };
   }, []);
-
-  const getStepImage = (p: ProcessStep, idx: number) => {
-    if (p.image_url) return getImgSrc(p.image_url);
-    if (p.img && (p.img.startsWith("/") || p.img.startsWith("http"))) {
-      return getImgSrc(p.img);
-    }
-    const defaultImgs = [
-      "sec-4-process-10.png",
-      "sec-4-process-12.png",
-      "sec-4-process-11.png",
-    ];
-    const imgName = p.img || defaultImgs[idx % defaultImgs.length];
-    return `/assets/imgs/pages/home-12/${imgName}`;
-  };
 
   return (
     <section className="sec-4-home-12" aria-label="Process Philosophy">
@@ -57,10 +68,13 @@ export default function Section4() {
             data-fade-from="bottom"
             data-delay=".05"
           >
-            PROCESS PHILOSOPHY
+            {config.processEyebrow}
           </p>
-          <h2 className="sec-4-home-12__title reveal-text mb-0">
-            <RevealText>Deep Strategy. Pure Craft. Fast Dev.</RevealText>
+          <h2
+            key={config.processHeadline}
+            className="sec-4-home-12__title reveal-text mb-0"
+          >
+            <RevealText>{config.processHeadline}</RevealText>
           </h2>
         </header>
 
@@ -75,7 +89,7 @@ export default function Section4() {
               <div className="card-home-12-process__image anim-zoomin-wrap">
                 <img
                   className="card-home-12-process__img anim-zoomin"
-                  src={getStepImage(p, idx)}
+                  src={resolveStepImage(p, idx)}
                   alt={p.title}
                   loading="lazy"
                 />

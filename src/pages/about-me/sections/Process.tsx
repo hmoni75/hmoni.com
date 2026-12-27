@@ -3,9 +3,12 @@ import RevealText from "@/shared/effects/RevealText";
 import {
   DEFAULT_SITE_SETTINGS,
   getImgSrc,
-  getProcessSteps,
+  getProcessSectionData,
   getSiteSettings,
+  readCachedProcessSteps,
+  readCachedServicesProcessConfig,
   type ProcessStep,
+  type ServicesProcessSectionConfig,
   type SiteSettings,
 } from "@/services/api";
 
@@ -34,54 +37,26 @@ const DEFAULT_IMGS = [
   "/assets/imgs/pages/img-141.webp",
 ];
 
-const INITIAL_STEPS: ProcessStep[] = [
-  {
-    id: 1,
-    step_num: "01",
-    title: "Discovery & Alignment",
-    desc: "Uncovering core business goals, user needs, and architectural direction.",
-    img: "/assets/imgs/pages/img-138.webp",
-    tags: ["Strategy", "Audit", "Goals"],
-  },
-  {
-    id: 2,
-    step_num: "02",
-    title: "Architecture & UX",
-    desc: "Building wireframes, content hierarchy, and intuitive user journeys.",
-    img: "/assets/imgs/pages/img-139.webp",
-    tags: ["Wireframe", "UX Research", "Flows"],
-  },
-  {
-    id: 3,
-    step_num: "03",
-    title: "Visual Direction & UI",
-    desc: "Crafting elevated UI components, micro-animations, and visual systems.",
-    img: "/assets/imgs/pages/img-140.webp",
-    tags: ["Figma", "Design System", "Motion"],
-  },
-  {
-    id: 4,
-    step_num: "04",
-    title: "Production Build & Launch",
-    desc: "Developing clean React/Next.js code, performing QA tests, and shipping to production.",
-    img: "/assets/imgs/pages/img-141.webp",
-    tags: ["React", "Testing", "Deploy"],
-  },
-];
-
 const GRID_COLS = 7;
 const CENTER_COL_INDEX = 3;
 
 export default function AboutProcess() {
-  const [steps, setSteps] = useState<ProcessStep[]>(INITIAL_STEPS);
+  const [steps, setSteps] = useState<ProcessStep[]>(readCachedProcessSteps);
+  const [procConfig, setProcConfig] = useState<ServicesProcessSectionConfig>(
+    readCachedServicesProcessConfig,
+  );
   const [settings, setSettings] = useState<SiteSettings>(DEFAULT_SITE_SETTINGS);
 
   useEffect(() => {
     let active = true;
-    getProcessSteps().then((data) => {
-      if (active && Array.isArray(data) && data.length > 0) {
-        setSteps(data);
-      }
+    getProcessSectionData().then(({ steps: data, config: cfg }) => {
+      if (!active) return;
+      setSteps((prev) =>
+        JSON.stringify(prev) === JSON.stringify(data) ? prev : data,
+      );
+      setProcConfig((prev) =>
+        JSON.stringify(prev) === JSON.stringify(cfg) ? prev : cfg,
+      );
     });
     getSiteSettings().then((data) => {
       if (active && data) {
@@ -128,23 +103,20 @@ export default function AboutProcess() {
           <div className="col-lg-4 col-md-4">
             <span className="at-btn common-black bg-transparent mb-10 rounded-0 p-0">
               <span className="text-uppercase">
-                <span className="text-1">Step by step</span>
-                <span className="text-2">Step by step</span>
+                <span className="text-1">{procConfig.aboutProcessEyebrow}</span>
+                <span className="text-2">{procConfig.aboutProcessEyebrow}</span>
               </span>
               <i>
                 {ARROW_SVG}
                 {ARROW_SVG}
               </i>
             </span>
-            <h3 className="reveal-text">
-              <RevealText>My Process</RevealText>
+            <h3 key={procConfig.aboutProcessTitle} className="reveal-text">
+              <RevealText>{procConfig.aboutProcessTitle}</RevealText>
             </h3>
           </div>
           <div className="col-xxl-5 col-lg-8 text-lg-end ms-auto">
-            <h6 className="fw-600 fz-font-lg">
-              I integrate strategic discovery, expressive UI/UX craft, and
-              production-grade engineering to build resilient digital products.
-            </h6>
+            <h6 className="fw-600 fz-font-lg">{procConfig.aboutProcessLede}</h6>
           </div>
         </div>
       </div>

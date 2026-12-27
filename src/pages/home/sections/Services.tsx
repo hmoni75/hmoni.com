@@ -1,31 +1,32 @@
 import { useEffect, useState } from "react";
 import RevealText from "@/shared/effects/RevealText";
-import { getServices, Service } from "@/services/api";
-
-const getInitialCache = (): Service[] => {
-  try {
-    const cached = localStorage.getItem("hmoni_services");
-    if (cached) {
-      const parsed = JSON.parse(cached);
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-    }
-  } catch {
-    // Ignore invalid cached data and fetch services from the API.
-  }
-  return [];
-};
+import {
+  getServicesSectionData,
+  readCachedServices,
+  readCachedServicesProcessConfig,
+  type Service,
+  type ServicesProcessSectionConfig,
+} from "@/services/api";
 
 export default function Section3() {
-  const [services, setServices] = useState<Service[]>(getInitialCache);
+  const [services, setServices] = useState<Service[]>(readCachedServices);
+  const [config, setConfig] = useState<ServicesProcessSectionConfig>(
+    readCachedServicesProcessConfig,
+  );
 
   useEffect(() => {
     let isMounted = true;
-    getServices()
-      .then((data) => {
+    getServicesSectionData()
+      .then(({ services: nextServices, config: nextCfg }) => {
         if (!isMounted) return;
-        if (Array.isArray(data) && data.length > 0) {
-          setServices(data);
-        }
+        setServices((prev) =>
+          JSON.stringify(prev) === JSON.stringify(nextServices)
+            ? prev
+            : nextServices,
+        );
+        setConfig((prev) =>
+          JSON.stringify(prev) === JSON.stringify(nextCfg) ? prev : nextCfg,
+        );
       })
       .catch(() => {});
 
@@ -44,10 +45,13 @@ export default function Section3() {
               data-fade-from="bottom"
               data-delay=".05"
             >
-              SERVICES
+              {config.servicesEyebrow}
             </p>
-            <h2 className="sec-3-home-12__title reveal-text mb-0">
-              <RevealText>What I do, with intention.</RevealText>
+            <h2
+              key={config.servicesHeadline}
+              className="sec-3-home-12__title reveal-text mb-0"
+            >
+              <RevealText>{config.servicesHeadline}</RevealText>
             </h2>
           </div>
           <p
@@ -55,8 +59,7 @@ export default function Section3() {
             data-fade-from="bottom"
             data-delay=".15"
           >
-            A focused set of services designed to help brands look sharp, ship
-            fast, and grow with confidence — no fluff, no filler.
+            {config.servicesLede}
           </p>
         </header>
 
@@ -86,8 +89,8 @@ export default function Section3() {
                   className="card-home-12-service__tags"
                   aria-label="Service tags"
                 >
-                  {s.tags.map((tag) => (
-                    <li key={tag}>
+                  {s.tags.map((tag, tIdx) => (
+                    <li key={`${tag}-${tIdx}`}>
                       <span className="card-home-12-service__tag">{tag}</span>
                     </li>
                   ))}

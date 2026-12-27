@@ -124,6 +124,8 @@ export interface Service {
   desc: string;
   tags: string[];
   delay?: string;
+  is_active?: boolean;
+  sort_order?: number;
 }
 
 export interface ProcessStep {
@@ -138,6 +140,19 @@ export interface ProcessStep {
   img?: string;
   tags?: string[];
   delay?: string;
+  is_active?: boolean;
+  sort_order?: number;
+}
+
+export interface ServicesProcessSectionConfig {
+  servicesEyebrow: string;
+  servicesHeadline: string;
+  servicesLede: string;
+  processEyebrow: string;
+  processHeadline: string;
+  aboutProcessEyebrow: string;
+  aboutProcessTitle: string;
+  aboutProcessLede: string;
 }
 
 export interface Testimonial {
@@ -723,30 +738,72 @@ const DEFAULT_SERVICES: Service[] = [
   { id: 6, num: "06", title: "Front-End Build", desc: "Pixel-perfect React or Next.js builds, accessible by default and shipped with care.", tags: ["React", "Next.js", "Tailwind"], delay: "0.3" },
 ];
 
+export const DEFAULT_SERVICES_PROCESS_CONFIG: ServicesProcessSectionConfig = {
+  servicesEyebrow: "SERVICES",
+  servicesHeadline: "What I do, with intention.",
+  servicesLede:
+    "A focused set of services designed to help brands look sharp, ship fast, and grow with confidence — no fluff, no filler.",
+  processEyebrow: "PROCESS PHILOSOPHY",
+  processHeadline: "Deep Strategy. Pure Craft. Fast Dev.",
+  aboutProcessEyebrow: "Step by step",
+  aboutProcessTitle: "My Process",
+  aboutProcessLede:
+    "I integrate strategic discovery, expressive UI/UX craft, and production-grade engineering to build resilient digital products.",
+};
+
+function mapServicesList(rawList: unknown[]): Service[] {
+  return rawList
+    .map((raw, idx): Service => {
+      const s = (raw || {}) as Record<string, unknown>;
+      const tagsArr = parseArrayField(s.tags, s.tags_json);
+      const isActive =
+        s.is_active === undefined || s.is_active === null
+          ? true
+          : s.is_active !== false &&
+            s.is_active !== 0 &&
+            s.is_active !== "0" &&
+            String(s.is_active).toLowerCase() !== "false";
+      return {
+        id: Number(s.id) || idx + 1,
+        num: String(s.num || s.step_num || String(idx + 1).padStart(2, "0")),
+        title: String(s.title || s.name || `Service ${idx + 1}`).trim(),
+        desc: String(s.desc || s.desc_text || s.description || s.summary || ""),
+        tags: tagsArr,
+        delay: String(s.delay || `${(0.05 * (idx + 1)).toFixed(2)}`),
+        is_active: isActive,
+        sort_order: Number(s.sort_order) || idx + 1,
+      };
+    })
+    .filter((s) => Boolean(s.title) && s.is_active !== false);
+}
+
+export function readCachedServices(): Service[] {
+  return readCache("hmoni_services", DEFAULT_SERVICES);
+}
+
+export function readCachedServicesProcessConfig(): ServicesProcessSectionConfig {
+  return readCache(
+    "hmoni_services_process_config",
+    DEFAULT_SERVICES_PROCESS_CONFIG,
+  );
+}
+
 export async function getServices(): Promise<Service[]> {
   for (const url of buildEndpoints("services", "services")) {
     try {
-      const res = await fetch(url, { headers: { Accept: "application/json" } });
+      const res = await fetch(url, {
+        cache: "no-store",
+        headers: { Accept: "application/json" },
+      });
       if (!res.ok) continue;
       const json = await res.json();
-      const rawList = Array.isArray(json)
+      const isDirectArray = Array.isArray(json);
+      const rawList = isDirectArray
         ? json
-        : json.data || json.services || json.items || [];
-      if (Array.isArray(rawList) && rawList.length > 0) {
-        const mapped: Service[] = rawList
-          .map((s: Record<string, unknown>, idx: number) => {
-            const tagsArr = parseArrayField(s.tags, s.tags_json);
-            return {
-              id: Number(s.id) || idx + 1,
-              num: String(s.num || s.step_num || String(idx + 1).padStart(2, "0")),
-              title: String(s.title || s.name || `Service ${idx + 1}`),
-              desc: String(s.desc || s.description || s.summary || ""),
-              tags: tagsArr.length > 0 ? tagsArr : ["Design", "Development"],
-              delay: String(s.delay || `${(0.05 * (idx + 1)).toFixed(2)}`),
-            };
-          })
-          .filter((s) => Boolean(s.title));
-        if (mapped.length > 0) {
+        : json.services || json.data || json.items || [];
+      if (Array.isArray(rawList)) {
+        const mapped = mapServicesList(rawList);
+        if (mapped.length > 0 || isDirectArray) {
           writeCache("hmoni_services", mapped);
           return mapped;
         }
@@ -756,6 +813,54 @@ export async function getServices(): Promise<Service[]> {
     }
   }
   return readCache("hmoni_services", DEFAULT_SERVICES);
+}
+
+export async function getServicesSectionData(): Promise<{
+  services: Service[];
+  config: ServicesProcessSectionConfig;
+}> {
+  const endpoints = buildEndpoints("services", "services").map((u) =>
+    u.includes("?") ? `${u}&includeConfig=1` : `${u}?includeConfig=1`,
+  );
+  for (const url of endpoints) {
+    try {
+      const res = await fetch(url, {
+        cache: "no-store",
+        headers: { Accept: "application/json" },
+      });
+      if (!res.ok) continue;
+      const json = await res.json();
+      const isDirectArray = Array.isArray(json);
+      const rawList = isDirectArray
+        ? json
+        : json.services || json.data || json.items || [];
+      const hasList = Array.isArray(rawList);
+      const mapped = hasList ? mapServicesList(rawList) : [];
+      const rawCfg =
+        !isDirectArray && json?.config && typeof json.config === "object"
+          ? (json.config as Partial<ServicesProcessSectionConfig>)
+          : null;
+
+      if (mapped.length > 0 || isDirectArray || Boolean(rawCfg)) {
+        if (hasList) writeCache("hmoni_services", mapped);
+        const mergedCfg: ServicesProcessSectionConfig = {
+          ...readCachedServicesProcessConfig(),
+          ...(rawCfg || {}),
+        };
+        if (rawCfg) writeCache("hmoni_services_process_config", mergedCfg);
+        return {
+          services: hasList ? mapped : readCachedServices(),
+          config: mergedCfg,
+        };
+      }
+    } catch {
+      // Try next endpoint
+    }
+  }
+  return {
+    services: readCachedServices(),
+    config: readCachedServicesProcessConfig(),
+  };
 }
 
 // -------------------------------------------------------------
@@ -991,47 +1096,69 @@ const DEFAULT_PROCESS: ProcessStep[] = [
   { id: 4, step_num: "04", step_number: 4, title: "Production Build & Launch", desc: "Developing clean React/Next.js code, performing QA tests, and shipping to production.", tags: ["React", "Testing", "Deploy"], img: "/assets/imgs/pages/img-141.webp", delay: "0.35" },
 ];
 
+function mapProcessStepsList(rawList: unknown[]): ProcessStep[] {
+  const defaultImgs = [
+    "/assets/imgs/pages/home-12/sec-4-process-10.png",
+    "/assets/imgs/pages/home-12/sec-4-process-12.png",
+    "/assets/imgs/pages/home-12/sec-4-process-11.png",
+    "/assets/imgs/pages/img-141.webp",
+  ];
+  return rawList
+    .map((raw, idx): ProcessStep => {
+      const p = (raw || {}) as Record<string, unknown>;
+      const numVal = String(
+        p.step_number || p.step_num || String(idx + 1).padStart(2, "0"),
+      );
+      const imgVal = String(
+        p.img || p.image || p.image_url || defaultImgs[idx % defaultImgs.length],
+      );
+      const desc = String(p.desc || p.desc_text || p.description || p.summary || "");
+      const isActive =
+        p.is_active === undefined || p.is_active === null
+          ? true
+          : p.is_active !== false &&
+            p.is_active !== 0 &&
+            p.is_active !== "0" &&
+            String(p.is_active).toLowerCase() !== "false";
+      return {
+        id: Number(p.id) || idx + 1,
+        step_num: numVal.padStart(2, "0"),
+        step_number: numVal,
+        title: String(p.title || p.name || `Step ${idx + 1}`).trim(),
+        desc,
+        description: desc,
+        icon: String(p.icon || ""),
+        image_url: String(p.image_url || ""),
+        img: imgVal,
+        tags: parseArrayField(p.tags, p.tags_json),
+        delay: String(p.delay || `${(0.05 + idx * 0.1).toFixed(2)}`),
+        is_active: isActive,
+        sort_order: Number(p.sort_order) || idx + 1,
+      };
+    })
+    .filter((p) => Boolean(p.title) && p.is_active !== false);
+}
+
+export function readCachedProcessSteps(): ProcessStep[] {
+  return readCache("hmoni_process", DEFAULT_PROCESS);
+}
+
 export async function getProcessSteps(): Promise<ProcessStep[]> {
   for (const url of buildEndpoints("process", "process")) {
     try {
-      const res = await fetch(url, { headers: { Accept: "application/json" } });
+      const res = await fetch(url, {
+        cache: "no-store",
+        headers: { Accept: "application/json" },
+      });
       if (!res.ok) continue;
       const json = await res.json();
-      const rawList = Array.isArray(json)
+      const isDirectArray = Array.isArray(json);
+      const rawList = isDirectArray
         ? json
-        : json.data || json.process || json.steps || [];
-      if (Array.isArray(rawList) && rawList.length > 0) {
-        const defaultImgs = [
-          "/assets/imgs/pages/img-138.webp",
-          "/assets/imgs/pages/img-139.webp",
-          "/assets/imgs/pages/img-140.webp",
-          "/assets/imgs/pages/img-141.webp",
-        ];
-        const mapped: ProcessStep[] = rawList
-          .map((p: Record<string, unknown>, idx: number) => {
-            const numVal = String(
-              p.step_number || p.step_num || String(idx + 1).padStart(2, "0"),
-            );
-            const imgVal = String(
-              p.img || p.image || p.image_url || defaultImgs[idx % defaultImgs.length],
-            );
-            const desc = String(p.desc || p.description || p.summary || "");
-            return {
-              id: Number(p.id) || idx + 1,
-              step_num: numVal.padStart(2, "0"),
-              step_number: numVal,
-              title: String(p.title || p.name || `Step ${idx + 1}`),
-              desc,
-              description: desc,
-              icon: String(p.icon || ""),
-              image_url: String(p.image_url || ""),
-              img: imgVal,
-              tags: parseArrayField(p.tags, p.tags_json),
-              delay: String(p.delay || `${(0.05 + idx * 0.1).toFixed(2)}`),
-            };
-          })
-          .filter((p) => Boolean(p.title));
-        if (mapped.length > 0) {
+        : json.steps || json.data || json.process || [];
+      if (Array.isArray(rawList)) {
+        const mapped = mapProcessStepsList(rawList);
+        if (mapped.length > 0 || isDirectArray) {
           writeCache("hmoni_process", mapped);
           return mapped;
         }
@@ -1041,6 +1168,54 @@ export async function getProcessSteps(): Promise<ProcessStep[]> {
     }
   }
   return readCache("hmoni_process", DEFAULT_PROCESS);
+}
+
+export async function getProcessSectionData(): Promise<{
+  steps: ProcessStep[];
+  config: ServicesProcessSectionConfig;
+}> {
+  const endpoints = buildEndpoints("process", "process").map((u) =>
+    u.includes("?") ? `${u}&includeConfig=1` : `${u}?includeConfig=1`,
+  );
+  for (const url of endpoints) {
+    try {
+      const res = await fetch(url, {
+        cache: "no-store",
+        headers: { Accept: "application/json" },
+      });
+      if (!res.ok) continue;
+      const json = await res.json();
+      const isDirectArray = Array.isArray(json);
+      const rawList = isDirectArray
+        ? json
+        : json.steps || json.data || json.process || [];
+      const hasList = Array.isArray(rawList);
+      const mapped = hasList ? mapProcessStepsList(rawList) : [];
+      const rawCfg =
+        !isDirectArray && json?.config && typeof json.config === "object"
+          ? (json.config as Partial<ServicesProcessSectionConfig>)
+          : null;
+
+      if (mapped.length > 0 || isDirectArray || Boolean(rawCfg)) {
+        if (hasList) writeCache("hmoni_process", mapped);
+        const mergedCfg: ServicesProcessSectionConfig = {
+          ...readCachedServicesProcessConfig(),
+          ...(rawCfg || {}),
+        };
+        if (rawCfg) writeCache("hmoni_services_process_config", mergedCfg);
+        return {
+          steps: hasList ? mapped : readCachedProcessSteps(),
+          config: mergedCfg,
+        };
+      }
+    } catch {
+      // Try next endpoint
+    }
+  }
+  return {
+    steps: readCachedProcessSteps(),
+    config: readCachedServicesProcessConfig(),
+  };
 }
 
 // -------------------------------------------------------------
