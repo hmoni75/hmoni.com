@@ -1315,35 +1315,91 @@ const DEFAULT_BLOGS: BlogItem[] = [
   },
 ];
 
-function inferCategory(raw?: string): "design" | "photography" | "marketing" {
-  const lower = (raw || "").toLowerCase();
-  if (lower.includes("photo") || lower.includes("visual") || lower.includes("art")) {
-    return "photography";
+function normalizeBlogCategoryKey(rawTag?: string, rawCat?: string): string {
+  const source = (rawTag || rawCat || "").trim().toLowerCase();
+  if (!source) return "design";
+  if (source === "design" || source === "ui / ux design" || source === "ui-ux-design") {
+    return "design";
   }
-  if (lower.includes("market") || lower.includes("seo") || lower.includes("growth")) {
+  if (source === "photography") return "photography";
+  if (source === "marketing" || source === "digital marketing" || source === "digital-marketing") {
     return "marketing";
   }
-  return "design";
+  return (
+    source.replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "design"
+  );
+}
+
+export function readCachedBlogs(): BlogItem[] {
+  return readCache("hmoni_blogs", DEFAULT_BLOGS);
+}
+
+export function findBlogInList(
+  list: BlogItem[],
+  slugOrId?: string | number | null,
+): BlogItem | null {
+  if (!Array.isArray(list) || list.length === 0) return null;
+  if (
+    slugOrId !== undefined &&
+    slugOrId !== null &&
+    String(slugOrId).trim() !== ""
+  ) {
+    const key = String(slugOrId).trim();
+    const numKey = Number(key);
+    const match = list.find(
+      (b) =>
+        b.slug.toLowerCase() === key.toLowerCase() ||
+        (Number.isFinite(numKey) && b.id === numKey),
+    );
+    if (match) return match;
+  }
+  return list[0] || null;
 }
 
 export async function getBlogs(): Promise<BlogItem[]> {
   for (const url of buildEndpoints("blogs", "blogs")) {
     try {
-      const res = await fetch(url, { headers: { Accept: "application/json" } });
+      const res = await fetch(url, {
+        cache: "no-store",
+        headers: { Accept: "application/json" },
+      });
       if (!res.ok) continue;
       const json = await res.json();
-      const rawList = Array.isArray(json)
+      const isDirectArray = Array.isArray(json);
+      const rawList = isDirectArray
         ? json
         : json.data || json.blogs || json.items || [];
-      if (Array.isArray(rawList) && rawList.length > 0) {
-        const mapped: BlogItem[] = rawList.map(
-          (b: Record<string, unknown>, idx: number) => {
-            const cat = inferCategory(String(b.category || b.tag || ""));
+      if (Array.isArray(rawList)) {
+        const mapped: BlogItem[] = rawList
+          .filter(
+            (b: Record<string, unknown>) =>
+              String(b?.status || "published").toLowerCase() !== "draft",
+          )
+          .map((b: Record<string, unknown>, idx: number) => {
+            const rawTag = String(b.tag || "").trim();
+            const rawCat = String(b.category || "").trim();
+            const cat = normalizeBlogCategoryKey(rawTag, rawCat);
+            const displayTag =
+              rawTag ||
+              (cat === "photography"
+                ? "Photography"
+                : cat === "marketing"
+                  ? "Digital Marketing"
+                  : rawCat && !["design", "photography", "marketing"].includes(rawCat.toLowerCase())
+                    ? rawCat
+                    : "UI / UX Design");
             const imgVal = String(
-              b.img || b.image || b.thumbnail || `/assets/imgs/pages/img-${201 + (idx % 4)}.webp`,
+              b.img ||
+                b.image ||
+                b.thumbnail ||
+                `/assets/imgs/pages/img-${201 + (idx % 4)}.webp`,
             );
-            const dateVal = String(b.date_str || b.date || b.published_at || "");
-            const title = String(b.title || b.name || b.heading || `Blog ${idx + 1}`);
+            const dateVal = String(
+              b.date_str || b.date || b.published_at || "",
+            );
+            const title = String(
+              b.title || b.name || b.heading || `Blog ${idx + 1}`,
+            );
             return {
               id: Number(b.id) || idx + 1,
               title,
@@ -1355,14 +1411,7 @@ export async function getBlogs(): Promise<BlogItem[]> {
                   .replace(/^-+|-+$/g, "") ||
                 String(idx + 1),
               category: cat,
-              tag: String(
-                b.tag ||
-                  (cat === "photography"
-                    ? "Photography"
-                    : cat === "marketing"
-                      ? "Digital Marketing"
-                      : "UI / UX Design"),
-              ),
+              tag: displayTag,
               excerpt: String(b.excerpt || b.summary || b.description || ""),
               content: String(b.content || b.body || ""),
               content_html: String(b.content_html || ""),
@@ -1376,9 +1425,8 @@ export async function getBlogs(): Promise<BlogItem[]> {
               meta_description: String(b.meta_description || b.excerpt || ""),
               og_image: String(b.og_image || imgVal),
             };
-          },
-        );
-        if (mapped.length > 0) {
+          });
+        if (mapped.length > 0 || isDirectArray) {
           writeCache("hmoni_blogs", mapped);
           return mapped;
         }
@@ -1394,17 +1442,8 @@ export async function getBlogBySlugOrId(
   slugOrId?: string | number | null,
 ): Promise<{ post: BlogItem; all: BlogItem[] }> {
   const all = await getBlogs();
-  if (slugOrId !== undefined && slugOrId !== null && String(slugOrId).trim() !== "") {
-    const key = String(slugOrId).trim();
-    const numKey = Number(key);
-    const match = all.find(
-      (b) =>
-        b.slug.toLowerCase() === key.toLowerCase() ||
-        (Number.isFinite(numKey) && b.id === numKey),
-    );
-    if (match) return { post: match, all };
-  }
-  return { post: all[0] || DEFAULT_BLOGS[0], all };
+  const found = findBlogInList(all, slugOrId);
+  return { post: found || DEFAULT_BLOGS[0], all };
 }
 
 // -------------------------------------------------------------
