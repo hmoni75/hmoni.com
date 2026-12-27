@@ -168,9 +168,22 @@ export interface PricingPlan {
   description: string;
   badge?: string;
   is_popular: boolean;
+  is_active?: boolean;
   button_text?: string;
   button_link?: string;
   features: string[];
+  sort_order?: number;
+}
+
+export interface PricingSectionConfig {
+  pricingEyebrow: string;
+  pricingHeadline: string;
+  pricingCustomTitle: string;
+  pricingCustomBody: string;
+  pricingContactCtaText: string;
+  pricingContactCtaLink: string;
+  pricingContactEmail: string;
+  pricingContactPhone: string;
 }
 
 export interface SocialLink {
@@ -811,58 +824,98 @@ const DEFAULT_PRICING_PLANS: PricingPlan[] = [
   },
 ];
 
+export const DEFAULT_PRICING_CONFIG: PricingSectionConfig = {
+  pricingEyebrow: "price & plans",
+  pricingHeadline:
+    "Strategic pricing plans built to align digital efforts with your business goals",
+  pricingCustomTitle: "Need custom pricing?",
+  pricingCustomBody:
+    "Tell me about your goals, challenges, and timeline. I'll craft a tailored solution that fits your needs and budget.",
+  pricingContactCtaText: "Get in touch",
+  pricingContactCtaLink: "/contact",
+  pricingContactEmail: "hello@hmoni.com",
+  pricingContactPhone: "+8801931488975",
+};
+
+function mapPricingPlansList(rawList: unknown[]): PricingPlan[] {
+  return rawList
+    .map((raw, idx): PricingPlan => {
+      const p = (raw || {}) as Record<string, unknown>;
+      let featuresArr: string[] = [];
+      if (Array.isArray(p.features)) {
+        featuresArr = p.features.map((f) => String(f).trim()).filter(Boolean);
+      } else if (typeof p.features_json === "string") {
+        featuresArr = parseArrayField(undefined, p.features_json);
+      } else if (typeof p.features === "string") {
+        featuresArr = p.features
+          .split("\n")
+          .map((f) => f.trim())
+          .filter(Boolean);
+      }
+      const badgeStr = String(p.badge ?? "").trim();
+      const hasExplicitPop = p.is_popular !== undefined && p.is_popular !== null;
+      const isPop = hasExplicitPop
+        ? p.is_popular === true ||
+          p.is_popular === 1 ||
+          p.is_popular === "1" ||
+          String(p.is_popular).toLowerCase() === "true"
+        : badgeStr.toLowerCase().includes("popular");
+      const isActive =
+        p.is_active === undefined || p.is_active === null
+          ? true
+          : p.is_active !== false &&
+            p.is_active !== 0 &&
+            p.is_active !== "0" &&
+            String(p.is_active).toLowerCase() !== "false";
+      const title = String(p.title || p.name || `Plan ${idx + 1}`).trim();
+      return {
+        id: Number(p.id) || idx + 1,
+        name: String(p.name || title),
+        title,
+        plan_key: String(p.plan_key || p.key || title.toLowerCase()),
+        price: String(p.price || `$${p.price_numeric || "1,200"}`),
+        price_numeric: String(p.price_numeric || ""),
+        billing_period: String(p.billing_period ?? "/monthly"),
+        description: String(p.description || p.desc || ""),
+        badge: isPop ? badgeStr || "MOST POPULAR" : badgeStr,
+        is_popular: isPop,
+        is_active: isActive,
+        button_text: p.button_text
+          ? String(p.button_text).replace(/[^\x20-\x7E]/g, "").trim() ||
+            "Get Started"
+          : "Get Started",
+        button_link: String(p.button_link || "/contact").trim() || "/contact",
+        features: featuresArr,
+        sort_order: Number(p.sort_order) || idx + 1,
+      };
+    })
+    .filter((p) => Boolean(p.title) && p.is_active !== false);
+}
+
+export function readCachedPricingPlans(): PricingPlan[] {
+  return readCache("hmoni_pricing_plans", DEFAULT_PRICING_PLANS);
+}
+
+export function readCachedPricingConfig(): PricingSectionConfig {
+  return readCache("hmoni_pricing_config", DEFAULT_PRICING_CONFIG);
+}
+
 export async function getPricingPlans(): Promise<PricingPlan[]> {
   for (const url of buildEndpoints("pricing", "pricing")) {
     try {
-      const res = await fetch(url, { headers: { Accept: "application/json" } });
+      const res = await fetch(url, {
+        cache: "no-store",
+        headers: { Accept: "application/json" },
+      });
       if (!res.ok) continue;
       const json = await res.json();
-      const rawList = Array.isArray(json)
+      const isDirectArray = Array.isArray(json);
+      const rawList = isDirectArray
         ? json
-        : json.data || json.plans || json.pricing || [];
-      if (Array.isArray(rawList) && rawList.length > 0) {
-        const mapped: PricingPlan[] = rawList
-          .map((p: Record<string, unknown>, idx: number) => {
-            let featuresArr: string[] = [];
-            if (Array.isArray(p.features)) {
-              featuresArr = p.features.map(String);
-            } else if (typeof p.features_json === "string") {
-              featuresArr = parseArrayField(undefined, p.features_json);
-            } else if (typeof p.features === "string") {
-              featuresArr = p.features
-                .split("\n")
-                .map((f) => f.trim())
-                .filter(Boolean);
-            }
-            const badgeStr = String(p.badge || "");
-            const isPop =
-              p.is_popular === true ||
-              p.is_popular === 1 ||
-              badgeStr.toLowerCase().includes("popular");
-            const title = String(p.title || p.name || `Plan ${idx + 1}`);
-            return {
-              id: Number(p.id) || idx + 1,
-              name: String(p.name || title),
-              title,
-              plan_key: String(p.plan_key || p.key || title.toLowerCase()),
-              price: String(p.price || `$${p.price_numeric || "1,200"}`),
-              price_numeric: String(p.price_numeric || ""),
-              billing_period: String(p.billing_period || "/monthly"),
-              description: String(p.description || p.desc || ""),
-              badge: badgeStr || (isPop ? "MOST POPULAR" : ""),
-              is_popular: isPop,
-              button_text: p.button_text
-                ? String(p.button_text).replace(/[^\x20-\x7E]/g, "").trim()
-                : "Get Started",
-              button_link: String(p.button_link || "/contact"),
-              features:
-                featuresArr.length > 0
-                  ? featuresArr
-                  : ["Digital strategy setup", "SEO & Technical setup"],
-            };
-          })
-          .filter((p) => Boolean(p.title));
-        if (mapped.length > 0) {
+        : json.plans || json.data || json.pricing || [];
+      if (Array.isArray(rawList)) {
+        const mapped = mapPricingPlansList(rawList);
+        if (mapped.length > 0 || isDirectArray) {
           writeCache("hmoni_pricing_plans", mapped);
           return mapped;
         }
@@ -872,6 +925,60 @@ export async function getPricingPlans(): Promise<PricingPlan[]> {
     }
   }
   return readCache("hmoni_pricing_plans", DEFAULT_PRICING_PLANS);
+}
+
+export async function getPricingSectionData(): Promise<{
+  plans: PricingPlan[];
+  config: PricingSectionConfig;
+}> {
+  const endpoints = buildEndpoints("pricing", "pricing").map((u) =>
+    u.includes("?") ? `${u}&includeConfig=1` : `${u}?includeConfig=1`,
+  );
+
+  for (const url of endpoints) {
+    try {
+      const res = await fetch(url, {
+        cache: "no-store",
+        headers: { Accept: "application/json" },
+      });
+      if (!res.ok) continue;
+      const json = await res.json();
+      const isDirectArray = Array.isArray(json);
+      const rawList = isDirectArray
+        ? json
+        : json.plans || json.data || json.pricing || [];
+      const hasPlansArray = Array.isArray(rawList);
+      const mappedPlans = hasPlansArray ? mapPricingPlansList(rawList) : [];
+      const rawCfg =
+        !isDirectArray && json?.config && typeof json.config === "object"
+          ? (json.config as Partial<PricingSectionConfig>)
+          : null;
+
+      if (mappedPlans.length > 0 || isDirectArray || Boolean(rawCfg)) {
+        if (hasPlansArray) {
+          writeCache("hmoni_pricing_plans", mappedPlans);
+        }
+        const mergedCfg: PricingSectionConfig = {
+          ...readCachedPricingConfig(),
+          ...(rawCfg || {}),
+        };
+        if (rawCfg) {
+          writeCache("hmoni_pricing_config", mergedCfg);
+        }
+        return {
+          plans: hasPlansArray ? mappedPlans : readCachedPricingPlans(),
+          config: mergedCfg,
+        };
+      }
+    } catch {
+      // Try next endpoint
+    }
+  }
+
+  return {
+    plans: readCachedPricingPlans(),
+    config: readCachedPricingConfig(),
+  };
 }
 
 // -------------------------------------------------------------

@@ -1,6 +1,10 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { getPricingPlans, PricingPlan } from "@/services/api";
+import {
+  getPricingPlans,
+  readCachedPricingPlans,
+  type PricingPlan,
+} from "@/services/api";
 
 const ARROW_SVG = (
   <svg
@@ -32,115 +36,92 @@ const FEATURE_ICON_SVG = (
   </svg>
 );
 
-const DEFAULT_PLANS: PricingPlan[] = [
-  {
-    id: 1,
-    name: "Starter",
-    title: "Starter",
-    plan_key: "starter",
-    price: "$1,200",
-    billing_period: "/monthly",
-    description:
-      "A solid digital foundation focused on clarity, usability, and performance essentials.",
-    badge: "",
-    is_popular: false,
-    button_text: "Get Started",
-    button_link: "/contact",
-    features: [
-      "Digital strategy setup",
-      "Digital audit & Insights",
-      "Positioning & Messaging",
-      "SEO & Technical setup",
-      "Analytics tracking",
-    ],
-  },
-  {
-    id: 2,
-    name: "Growth",
-    title: "Growth",
-    plan_key: "growth",
-    price: "$2,800",
-    billing_period: "/monthly",
-    description:
-      "A performance-driven plan to accelerate acquisition and conversion.",
-    badge: "MOST POPULAR",
-    is_popular: true,
-    button_text: "Choose Growth",
-    button_link: "/contact",
-    features: [
-      "Growth strategy",
-      "Conversion optimization",
-      "SEO & Content performance",
-      "Campaign setup & Reporting",
-      "Advance analytics tracking",
-    ],
-  },
-  {
-    id: 3,
-    name: "Scale",
-    title: "Scale",
-    plan_key: "scale",
-    price: "$3,600",
-    billing_period: "/monthly",
-    description:
-      "A long-term digital partnership for sustainable growth at scale.",
-    badge: "",
-    is_popular: false,
-    button_text: "Scale Your Business",
-    button_link: "/contact",
-    features: [
-      "Full strategy & execution",
-      "Dedicated success manager",
-      "Advanced SEO & content",
-      "Multi-channel campaigns",
-      "Custom reporting & insights",
-    ],
-  },
-];
-
-const getInitialCache = (): PricingPlan[] => {
-  try {
-    const cached = localStorage.getItem("hmoni_pricing_plans");
-    if (cached) {
-      const parsed = JSON.parse(cached);
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-    }
-  } catch {
-    // Ignore invalid cached data and fetch pricing from the API.
-  }
-  return DEFAULT_PLANS;
-};
-
 type Section12PricingProps = {
+  plans?: PricingPlan[];
   titleSlot?: ReactNode;
   footerSlot?: ReactNode;
 };
 
+function PlanCtaButton({
+  href,
+  label,
+}: {
+  href: string;
+  label: string;
+}) {
+  const isExternalOrProtocol =
+    href.startsWith("http://") ||
+    href.startsWith("https://") ||
+    href.startsWith("mailto:") ||
+    href.startsWith("tel:");
+  const opensNewTab =
+    href.startsWith("http://") || href.startsWith("https://");
+
+  const inner = (
+    <>
+      <span>
+        <span className="text-1 text-capitalize">{label}</span>
+        <span className="text-2 text-capitalize">{label}</span>
+      </span>
+      <i>
+        {ARROW_SVG}
+        {ARROW_SVG}
+      </i>
+    </>
+  );
+
+  if (isExternalOrProtocol) {
+    return (
+      <a
+        className="at-btn px-5"
+        href={href}
+        target={opensNewTab ? "_blank" : undefined}
+        rel={opensNewTab ? "noreferrer" : undefined}
+      >
+        {inner}
+      </a>
+    );
+  }
+
+  return (
+    <Link className="at-btn px-5" to={href || "/contact"}>
+      {inner}
+    </Link>
+  );
+}
+
 export default function Section12Pricing({
+  plans: externalPlans,
   titleSlot,
   footerSlot,
 }: Section12PricingProps) {
-  const [plans, setPlans] = useState<PricingPlan[]>(getInitialCache);
+  const [internalPlans, setInternalPlans] = useState<PricingPlan[]>(
+    readCachedPricingPlans,
+  );
 
   useEffect(() => {
+    if (externalPlans) return;
     let isMounted = true;
     getPricingPlans()
       .then((data) => {
-        if (!isMounted) return;
-        if (Array.isArray(data) && data.length > 0) {
-          setPlans(data);
-        }
+        if (!isMounted || !Array.isArray(data)) return;
+        setInternalPlans((prev) =>
+          JSON.stringify(prev) === JSON.stringify(data) ? prev : data,
+        );
       })
       .catch(() => {});
 
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [externalPlans]);
+
+  const plans = externalPlans ?? internalPlans;
 
   const getPriceClass = (idx: number, isPop: boolean) => {
-    if (isPop || idx === 1) return "text-price-growth";
-    if (idx === 2) return "text-price-scale";
+    if (isPop) return "text-price-growth";
+    if (idx % 3 === 2) return "text-price-scale";
+    if (idx % 3 === 1) return "text-price-growth";
     return "text-price-starter";
   };
 
@@ -153,60 +134,60 @@ export default function Section12Pricing({
 
       <div className="row justify-content-center g-4">
         {plans.map((plan, idx) => {
-          const isPop = !!plan.is_popular;
+          const isPop = Boolean(plan.is_popular);
+          const badgeLabel = (plan.badge || "").trim();
           return (
-            <div key={plan.id || plan.plan_key || idx} className="col-lg-4">
+            <div
+              key={plan.id || plan.plan_key || idx}
+              className="col-lg-4 col-md-6"
+            >
               <div
-                className={`home-2-pricing-card ${isPop ? "home-2-pricing-card--popular" : ""}`.trim()}
+                className={`home-2-pricing-card ${
+                  isPop ? "home-2-pricing-card--popular" : ""
+                }`.trim()}
               >
-                {isPop && (
+                {(isPop || Boolean(badgeLabel)) && (
                   <span className="home-2-pricing-card__badge">
-                    {plan.badge || "Most popular"}
+                    {badgeLabel || "Most popular"}
                   </span>
                 )}
                 <div className="home-2-pricing-card__body">
                   <h4 className="home-2-pricing-card__title">{plan.title}</h4>
                   <div className="home-2-pricing-card__price">
                     <span
-                      className={`home-2-pricing-card__price-value ${getPriceClass(idx, isPop)}`}
+                      className={`home-2-pricing-card__price-value ${getPriceClass(
+                        idx,
+                        isPop,
+                      )}`}
                     >
                       {plan.price}
                     </span>
-                    <span className="home-2-pricing-card__price-period">
-                      {plan.billing_period || "/monthly"}
-                    </span>
+                    {plan.billing_period ? (
+                      <span className="home-2-pricing-card__price-period">
+                        {plan.billing_period}
+                      </span>
+                    ) : null}
                   </div>
                   <p className="home-2-pricing-card__desc">
                     {plan.description}
                   </p>
-                  <Link
-                    className="at-btn px-5"
-                    to={plan.button_link || "/contact"}
-                  >
-                    <span>
-                      <span className="text-1 text-capitalize">
-                        {plan.button_text || "Get Started"}
-                      </span>
-                      <span className="text-2 text-capitalize">
-                        {plan.button_text || "Get Started"}
-                      </span>
-                    </span>
-                    <i>
-                      {ARROW_SVG}
-                      {ARROW_SVG}
-                    </i>
-                  </Link>
+                  <PlanCtaButton
+                    href={plan.button_link || "/contact"}
+                    label={plan.button_text || "Get Started"}
+                  />
                 </div>
-                <ul className="home-2-pricing-card__features">
-                  {plan.features.map((feature, i) => (
-                    <li key={i}>
-                      <span className="home-2-pricing-card__feature-icon">
-                        {FEATURE_ICON_SVG}
-                      </span>
-                      {feature}
-                    </li>
-                  ))}
-                </ul>
+                {plan.features.length > 0 ? (
+                  <ul className="home-2-pricing-card__features">
+                    {plan.features.map((feature, i) => (
+                      <li key={i}>
+                        <span className="home-2-pricing-card__feature-icon">
+                          {FEATURE_ICON_SVG}
+                        </span>
+                        {feature}
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
               </div>
             </div>
           );

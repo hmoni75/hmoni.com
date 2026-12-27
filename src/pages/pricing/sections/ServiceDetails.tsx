@@ -87,13 +87,13 @@ export default function Section4() {
                     {STEPS.map((step, i) => (
                         <div key={i} className="col-xxl-3 col-md-6">
                             <div className={step.cardClass}>
-                                <Link to="#" className="p-absolute top-0 left-0 w-100 h-100" />
+                                <Link to="/contact" className="p-absolute top-0 left-0 w-100 h-100" />
                                 <div className="at-service-card-content m-lg-5 m-4">
                                     <div className="at-service-card-number">
                                         <h6 className="fw-600 neutral-300">[{step.num}]</h6>
                                     </div>
                                     <h4 className="mt-3 fw-600">
-                                        <Link to="#">{step.title}</Link>
+                                        <Link to="/contact">{step.title}</Link>
                                     </h4>
                                     <div className="at-service-card-description">
                                         <p className="mb-0 neutral-900">{step.description}</p>
