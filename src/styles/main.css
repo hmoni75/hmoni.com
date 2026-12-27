@@ -3475,7 +3475,7 @@ input[type=color] {
 
 .sec-1-home-12 {
   --sec1h12-brand-2: #7f0b01;
-  --sec1h12-tile-w: 370px;
+  --sec1h12-tile-w: 280px;
   --sec1h12-tile-h: 360px;
   --sec1h12-tile-gap: 16px;
   background-color: var(--at-neutral-50);
@@ -3741,22 +3741,22 @@ input[type=color] {
 
 @media only screen and (min-width: 1400px) and (max-width: 1599px) {
   .sec-1-home-12 {
-    --sec1h12-tile-w: 320px;
-    --sec1h12-tile-h: 320px;
+    --sec1h12-tile-w: 272px;
+    --sec1h12-tile-h: 360px;
   }
 }
 
 @media only screen and (min-width: 1200px) and (max-width: 1399px) {
   .sec-1-home-12 {
-    --sec1h12-tile-w: 280px;
-    --sec1h12-tile-h: 280px;
+    --sec1h12-tile-w: 252px;
+    --sec1h12-tile-h: 330px;
   }
 }
 
 @media only screen and (min-width: 992px) and (max-width: 1199px) {
   .sec-1-home-12 {
-    --sec1h12-tile-w: 240px;
-    --sec1h12-tile-h: 240px;
+    --sec1h12-tile-w: 224px;
+    --sec1h12-tile-h: 290px;
   }
 
   .sec-1-home-12__hero {
@@ -3767,8 +3767,8 @@ input[type=color] {
 
 @media only screen and (min-width: 768px) and (max-width: 991px) {
   .sec-1-home-12 {
-    --sec1h12-tile-w: 220px;
-    --sec1h12-tile-h: 220px;
+    --sec1h12-tile-w: 198px;
+    --sec1h12-tile-h: 256px;
     --sec1h12-tile-gap: 12px;
   }
 
@@ -3780,8 +3780,8 @@ input[type=color] {
 
 @media only screen and (min-width: 576px) and (max-width: 767px) {
   .sec-1-home-12 {
-    --sec1h12-tile-w: 220px;
-    --sec1h12-tile-h: 220px;
+    --sec1h12-tile-w: 184px;
+    --sec1h12-tile-h: 238px;
     --sec1h12-tile-gap: 12px;
   }
 
@@ -3801,8 +3801,8 @@ input[type=color] {
 
 @media (max-width: 574.98px) {
   .sec-1-home-12 {
-    --sec1h12-tile-w: 200px;
-    --sec1h12-tile-h: 200px;
+    --sec1h12-tile-w: 164px;
+    --sec1h12-tile-h: 212px;
     --sec1h12-tile-gap: 10px;
   }
 
