@@ -271,9 +271,12 @@ export default function Footer7() {
           </div>
 
           {/* Big word */}
-          <div className="at_fade_anim text-center" data-delay="0.1">
+          <div
+            className="footer-7__word-box at_fade_anim text-center"
+            data-delay="0.1"
+          >
             <h2
-              className="footer-7__word  fw-900 mb-0 text-scale-anim"
+              className="footer-7__word fw-900 mb-0 text-scale-anim"
               aria-hidden="true"
             >
               A WORLD OF H MONI

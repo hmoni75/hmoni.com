@@ -1,20 +1,22 @@
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 
 const SELECTOR = ".at-about-svg-wrap";
 
-type ScrollTriggerInstance = { kill?: () => void };
-
 /**
  * GSAP ScrollTrigger animation for .at-about-svg-wrap:
- * - 1st SVG: from x -100px, transformOrigin left center
- * - 2nd SVG: from y -100px, transformOrigin center center
- * - 3rd SVG: from x 100px, transformOrigin right center
+ * - 1st SVG: from x -100 -> 0, transformOrigin left center
+ * - 2nd SVG: from y -100 -> 0, transformOrigin center center
+ * - 3rd SVG: from x 100 -> 0, transformOrigin right center
+ *
+ * Uses gsap.context() + explicit fromTo() so persistent elements inside
+ * <Footer7 /> cleanly revert their inline transforms on every SPA route change
+ * instead of locking into -100 -> -100.
  */
 export default function AboutSvgEffect() {
-  const triggersRef = useRef<ScrollTriggerInstance[]>([]);
-
   useEffect(() => {
     let mounted = true;
+    let revertCtx: (() => void) | null = null;
+    let refreshTimer: number | null = null;
 
     const init = async () => {
       const gsap = (await import("gsap")).default;
@@ -23,73 +25,111 @@ export default function AboutSvgEffect() {
 
       if (!mounted) return;
 
-      const wraps = document.querySelectorAll<HTMLElement>(SELECTOR);
-      const triggers: ScrollTriggerInstance[] = [];
+      const ctx = gsap.context(() => {
+        const wraps = document.querySelectorAll<HTMLElement>(SELECTOR);
 
-      wraps.forEach((svgWrap) => {
-        if (svgWrap.hasAttribute("data-about-svg-done")) return;
-        const svgLeft = svgWrap.querySelector<SVGSVGElement>("svg:nth-child(1)");
-        const svgCenter = svgWrap.querySelector<SVGSVGElement>("svg:nth-child(2)");
-        const svgRight = svgWrap.querySelector<SVGSVGElement>("svg:nth-child(3)");
+        wraps.forEach((svgWrap) => {
+          const svgLeft =
+            svgWrap.querySelector<SVGSVGElement>("svg:nth-child(1)");
+          const svgCenter =
+            svgWrap.querySelector<SVGSVGElement>("svg:nth-child(2)");
+          const svgRight =
+            svgWrap.querySelector<SVGSVGElement>("svg:nth-child(3)");
 
-        const stOpts = {
-          trigger: svgWrap,
-          start: "top 90%",
-          end: "bottom center",
-          scrub: 1,
-        };
+          const targets = [svgLeft, svgCenter, svgRight].filter(
+            (el): el is SVGSVGElement => Boolean(el),
+          );
+          if (targets.length === 0) return;
 
-        if (svgLeft) {
-          const tween = gsap.from(svgLeft, {
-            transformOrigin: "left center",
-            duration: 1,
-            ease: "power2.out",
-            x: "-100px",
-            scrollTrigger: stOpts,
+          // Clear any residual inline transforms from previous route transitions
+          gsap.set(targets, { clearProps: "transform,x,y" });
+
+          const footerEl = svgWrap.closest<HTMLElement>("footer");
+          const tl = gsap.timeline({
+            scrollTrigger: footerEl
+              ? {
+                  trigger: footerEl,
+                  start: "top 92%",
+                  end: "bottom-=40 bottom",
+                  scrub: 1,
+                  invalidateOnRefresh: true,
+                }
+              : {
+                  trigger: svgWrap,
+                  start: "top 90%",
+                  end: "bottom center",
+                  scrub: 1,
+                  invalidateOnRefresh: true,
+                },
           });
-          if (tween.scrollTrigger) triggers.push(tween.scrollTrigger);
-        }
 
-        if (svgCenter) {
-          const tween = gsap.from(svgCenter, {
-            transformOrigin: "center center",
-            duration: 1,
-            ease: "power2.out",
-            y: "-100px",
-            scrollTrigger: stOpts,
-          });
-          if (tween.scrollTrigger) triggers.push(tween.scrollTrigger);
-        }
+          if (svgLeft) {
+            tl.fromTo(
+              svgLeft,
+              { x: -100 },
+              {
+                x: 0,
+                duration: 1,
+                ease: "power2.out",
+                transformOrigin: "left center",
+              },
+              0,
+            );
+          }
 
-        if (svgRight) {
-          const tween = gsap.from(svgRight, {
-            transformOrigin: "right center",
-            duration: 1,
-            ease: "power2.out",
-            x: "100px",
-            scrollTrigger: stOpts,
-          });
-          if (tween.scrollTrigger) triggers.push(tween.scrollTrigger);
-        }
+          if (svgCenter) {
+            tl.fromTo(
+              svgCenter,
+              { y: -100 },
+              {
+                y: 0,
+                duration: 1,
+                ease: "power2.out",
+                transformOrigin: "center center",
+              },
+              0,
+            );
+          }
 
-        svgWrap.setAttribute("data-about-svg-done", "true");
+          if (svgRight) {
+            tl.fromTo(
+              svgRight,
+              { x: 100 },
+              {
+                x: 0,
+                duration: 1,
+                ease: "power2.out",
+                transformOrigin: "right center",
+              },
+              0,
+            );
+          }
+        });
       });
 
-      triggersRef.current = triggers;
+      revertCtx = () => ctx.revert();
+      ScrollTrigger.refresh();
+      refreshTimer = window.setTimeout(() => {
+        if (mounted) ScrollTrigger.refresh();
+      }, 350);
     };
 
-    requestAnimationFrame(() => {
-      requestAnimationFrame(() => init());
+    const raf1 = requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        void init();
+      });
     });
 
     return () => {
       mounted = false;
-      triggersRef.current.forEach((t) => t.kill?.());
-      triggersRef.current = [];
-      document.querySelectorAll(SELECTOR).forEach((el) => el.removeAttribute("data-about-svg-done"));
+      cancelAnimationFrame(raf1);
+      if (refreshTimer !== null) {
+        window.clearTimeout(refreshTimer);
+      }
+      revertCtx?.();
+      revertCtx = null;
     };
   }, []);
 
   return null;
 }
-

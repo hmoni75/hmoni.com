@@ -51,10 +51,10 @@ function initTextScaleAnim(
   const cleanups: Array<() => void> = [];
 
   headings.forEach((heading) => {
-    if (!heading) return;
-    if (heading.hasAttribute(doneAttr) || heading.querySelector(".at-letter-span")) return;
-
-    wrapHeadingInWordLetterSpans(heading);
+    if (!heading || heading.hasAttribute(doneAttr)) return;
+    if (!heading.querySelector(".at-letter-span")) {
+      wrapHeadingInWordLetterSpans(heading);
+    }
     heading.setAttribute(doneAttr, "true");
 
     const letters = heading.querySelectorAll<HTMLElement>(".at-letter-span");
