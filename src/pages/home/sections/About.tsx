@@ -45,7 +45,7 @@ export default function Section6() {
     <section className="sec-6-home-12 changeless" aria-label="About H Moni">
       <div className="sec-6-home-12__topbar">
         <span className="sec-6-home-12__topline" aria-hidden="true"></span>
-        <div className="container-fluid px-3 px-lg-5">
+        <div className="container-fluid container-2200 px-3 px-lg-5">
           <div className="sec-6-home-12__topbar-row">
             <span className="sec-6-home-12__topbar-label">[ About Me ]</span>
             <span className="sec-6-home-12__topbar-label">
@@ -55,7 +55,7 @@ export default function Section6() {
         </div>
       </div>
 
-      <div className="container-fluid px-3 px-lg-5">
+      <div className="container-fluid container-2200 px-3 px-lg-5">
         <div className="sec-6-home-12__lede-wrap">
           <p className="sec-6-home-12__lede reveal-text mb-0">
             <RevealText>

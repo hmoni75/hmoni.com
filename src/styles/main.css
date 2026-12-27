@@ -714,11 +714,22 @@ input[type=color] {
   object-fit: cover;
 }
 
-@media (min-width: 1400px) {
+@media (min-width: 1200px) {
   .container-2200 {
+    width: 100%;
     max-width: 2200px;
     margin-left: auto;
     margin-right: auto;
+  }
+
+  .container-fluid.container-2200 {
+    padding-left: 3rem;
+    padding-right: 3rem;
+  }
+
+  .container-2200 > .home-2-section-12 {
+    margin-left: 0 !important;
+    margin-right: 0 !important;
   }
 }
 
@@ -1074,9 +1085,11 @@ input[type=color] {
   }
 }
 
-@media (min-width: 1400px) {
+@media (min-width: 1200px) {
   .container {
-    max-width: 1750px;
+    max-width: 2200px;
+    padding-left: 3rem;
+    padding-right: 3rem;
   }
 }
 
@@ -4010,6 +4023,13 @@ input[type=color] {
   white-space: nowrap;
 }
 
+@media (min-width: 1200px) {
+  .sec-3-home-12__header,
+  .sec-3-home-12__grid {
+    max-width: 100%;
+  }
+}
+
 @media only screen and (min-width: 1400px) and (max-width: 1599px) {
   .sec-3-home-12 {
     padding-top: 100px;
@@ -4277,6 +4297,12 @@ input[type=color] {
   line-height: 1.5;
   letter-spacing: -0.02em;
   color: var(--at-neutral-500);
+}
+
+@media (min-width: 1200px) {
+  .sec-4-home-12__row {
+    max-width: 100%;
+  }
 }
 
 @media only screen and (min-width: 1400px) and (max-width: 1599px) {
@@ -5165,9 +5191,30 @@ input[type=color] {
   transform: translate(2.5px, -2.5px);
 }
 
+@media (min-width: 1200px) {
+  .sec-3-home-13 {
+    padding-left: 0;
+    padding-right: 0;
+  }
+
+  .sec-3-home-13__inner {
+    width: 100%;
+    max-width: 2200px;
+    margin-left: auto;
+    margin-right: auto;
+    padding-left: 3rem;
+    padding-right: 3rem;
+  }
+
+  .sec-3-home-13__card {
+    padding-left: 0;
+    padding-right: 0;
+  }
+}
+
 @media only screen and (min-width: 1400px) and (max-width: 1599px) {
   .sec-3-home-13 {
-    padding: 96px 32px;
+    padding: 96px 0;
   }
 
   .sec-3-home-13__card {
@@ -5182,7 +5229,7 @@ input[type=color] {
 
 @media only screen and (min-width: 1200px) and (max-width: 1399px) {
   .sec-3-home-13 {
-    padding: 80px 24px;
+    padding: 80px 0;
   }
 
   .sec-3-home-13__inner {
@@ -5506,9 +5553,25 @@ input[type=color] {
   padding: 0;
 }
 
+@media (min-width: 1200px) {
+  .sec-7-home-13 {
+    padding-left: 0;
+    padding-right: 0;
+  }
+
+  .sec-7-home-13__inner {
+    width: 100%;
+    max-width: 2200px;
+    margin-left: auto;
+    margin-right: auto;
+    padding-left: 3rem;
+    padding-right: 3rem;
+  }
+}
+
 @media only screen and (min-width: 1400px) and (max-width: 1599px) {
   .sec-7-home-13 {
-    padding: 96px 32px;
+    padding: 96px 0;
   }
 
   .sec-7-home-13__inner {
@@ -5525,7 +5588,7 @@ input[type=color] {
 
 @media only screen and (min-width: 1200px) and (max-width: 1399px) {
   .sec-7-home-13 {
-    padding: 80px 24px;
+    padding: 80px 0;
   }
 
   .sec-7-home-13__inner {
