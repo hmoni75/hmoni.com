@@ -5115,32 +5115,25 @@ input[type=color] {
 .sec-3-home-13__card-actions {
   display: flex;
   align-items: center;
-  padding-top: 4px;
+  padding-top: 6px;
 }
 
 .sec-3-home-13__live-btn {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  gap: 10px;
-  height: 46px;
-  padding: 0 22px;
-  border-radius: 999px;
-  background-color: var(--at-neutral-900);
-  border: 1px solid var(--at-neutral-900);
-  color: var(--at-neutral-0);
+  gap: 8px;
+  padding: 4px 0;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  color: var(--at-neutral-950);
   font-family: var(--at-ff-heading);
   font-weight: 600;
-  font-size: 14.5px;
-  line-height: 1;
-  letter-spacing: -0.01em;
+  font-size: 14px;
+  line-height: 1.2;
+  letter-spacing: 0.02em;
   text-decoration: none;
-  transition:
-    background-color 0.25s ease,
-    border-color 0.25s ease,
-    color 0.25s ease,
-    box-shadow 0.25s ease,
-    transform 0.2s ease;
+  transition: color 0.25s ease;
 }
 
 .sec-3-home-13__live-btn svg {
@@ -5150,11 +5143,10 @@ input[type=color] {
 
 .sec-3-home-13__live-btn:hover,
 .sec-3-home-13__live-btn:focus-visible {
-  background-color: var(--at-theme-primary);
-  border-color: var(--at-theme-primary);
-  color: #ffffff;
-  box-shadow: 0 10px 24px rgba(240, 70, 14, 0.24);
-  transform: translateY(-1px);
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  color: var(--at-theme-primary);
 }
 
 .sec-3-home-13__live-btn:hover svg,
@@ -6092,21 +6084,6 @@ input[type=color] {
 [data-bs-theme="dark"] .sec-1-home-12__btn-primary-icon {
   background-color: var(--at-theme-primary);
   color: #fff;
-}
-
-[data-bs-theme="dark"] .sec-3-home-13__live-btn {
-  background-color: var(--at-theme-primary);
-  border-color: var(--at-theme-primary);
-  color: #fff;
-  box-shadow: 0 8px 22px rgba(240, 70, 14, 0.22);
-}
-
-[data-bs-theme="dark"] .sec-3-home-13__live-btn:hover,
-[data-bs-theme="dark"] .sec-3-home-13__live-btn:focus-visible {
-  background-color: #ff5b2e;
-  border-color: #ff5b2e;
-  color: #fff;
-  box-shadow: 0 12px 28px rgba(240, 70, 14, 0.34);
 }
 
 [data-bs-theme="dark"] .card-home-12-service {
