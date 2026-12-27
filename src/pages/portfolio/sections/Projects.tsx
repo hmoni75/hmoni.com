@@ -1,64 +1,30 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import PortfolioCard1, {
   type PortfolioCard1Tag,
 } from "@/shared/cards/PortfolioCard1";
-import PortfolioFilterSort, { type FilterValue } from "./PortfolioFilterSort";
-import { getProjects, getImgSrc, Project } from "@/services/api";
+import PortfolioFilterSort, {
+  type FilterOption,
+  type FilterValue,
+} from "./PortfolioFilterSort";
+import {
+  getImgSrc,
+  getProjects,
+  readCachedProjects,
+  type Project,
+} from "@/services/api";
 
 type PortfolioItem = {
+  id: number;
   classList: string;
   category: FilterValue;
+  categoryLabel: string;
+  featured: boolean;
   link: string;
   img: string;
   title: string;
   description: string;
   tags: PortfolioCard1Tag[];
 };
-
-const DEFAULT_PORTFOLIO_DATA: PortfolioItem[] = [
-  {
-    classList: "col-xxl-6 col-lg-7",
-    category: "design",
-    link: "/portfolio-details-1?id=1",
-    img: "/assets/imgs/pages/img-11.webp",
-    title: "Noirform",
-    description: "Brand art direction & visual identity",
-    tags: [
-      { label: "brand identity", href: "#" },
-      { label: "art direction", href: "#" },
-      { label: "interaction", href: "#" },
-      { label: "experimental", href: "#" },
-    ],
-  },
-  {
-    classList: "col-xxl-6 col-lg-7",
-    category: "photography",
-    link: "/portfolio-details-1?id=2",
-    img: "/assets/imgs/pages/img-12.webp",
-    title: "Nebula",
-    description: "UI/UX & product design for digital platforms",
-    tags: [
-      { label: "ui design", href: "#" },
-      { label: "ux research", href: "#" },
-      { label: "product design", href: "#" },
-      { label: "interaction", href: "#" },
-    ],
-  },
-  {
-    classList: "col-xxl-6 col-lg-7",
-    category: "marketing",
-    link: "/portfolio-details-1?id=3",
-    img: "/assets/imgs/pages/img-13.webp",
-    title: "Voidline",
-    description: "3D animation & motion branding",
-    tags: [
-      { label: "3d animation", href: "#" },
-      { label: "motion design", href: "#" },
-      { label: "visual storytelling", href: "#" },
-      { label: "cgi", href: "#" },
-    ],
-  },
-];
 
 const ARROW_SVG = (
   <svg
@@ -75,44 +41,36 @@ const ARROW_SVG = (
   </svg>
 );
 
-const getInitialCache = (): PortfolioItem[] => {
-  try {
-    const cached = localStorage.getItem("hmoni_projects");
-    if (cached) {
-      const parsed = JSON.parse(cached);
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        return mapApiProjects(parsed);
-      }
-    }
-  } catch {
-    // Ignore invalid cached data and fetch projects from the API.
-  }
-  return DEFAULT_PORTFOLIO_DATA;
-};
-
 function mapApiProjects(projects: Project[]): PortfolioItem[] {
-  return projects.map((p) => {
+  return projects.map((p, index) => {
+    const detailLink =
+      p.link && p.link !== "/portfolio-details-1"
+        ? p.link
+        : `/portfolio-details-1?id=${p.id}`;
+    const categoryLabel = (p.category || "UI / UX Design").trim();
+    const categoryKey =
+      categoryLabel
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "") || "design";
+
     const tags: PortfolioCard1Tag[] =
       p.tags && p.tags.length > 0
-        ? p.tags.map((t) => ({ label: t, href: "#" }))
+        ? p.tags.slice(0, 4).map((t) => ({ label: t, href: detailLink }))
         : [
-            { label: p.category || "branding", href: "#" },
-            { label: p.service || "design", href: "#" },
+            { label: categoryLabel.toLowerCase(), href: detailLink },
+            ...(p.service
+              ? [{ label: p.service.toLowerCase(), href: detailLink }]
+              : []),
           ];
 
-    const cat: FilterValue = p.category?.toLowerCase().includes("photo")
-      ? "photography"
-      : p.category?.toLowerCase().includes("market")
-        ? "marketing"
-        : "design";
-
     return {
+      id: p.id || index + 1,
       classList: "col-xxl-6 col-lg-7",
-      category: cat,
-      link:
-        p.link && p.link !== "/portfolio-details-1"
-          ? p.link
-          : `/portfolio-details-1?id=${p.id}`,
+      category: categoryKey,
+      categoryLabel,
+      featured: p.featured !== false,
+      link: detailLink,
       img: getImgSrc(p.img),
       title: p.title,
       description:
@@ -126,16 +84,20 @@ function mapApiProjects(projects: Project[]): PortfolioItem[] {
 }
 
 export default function Section1() {
-  const [portfolioData, setPortfolioData] =
-    useState<PortfolioItem[]>(getInitialCache);
+  const [portfolioData, setPortfolioData] = useState<PortfolioItem[]>(() =>
+    mapApiProjects(readCachedProjects()),
+  );
 
   useEffect(() => {
     let isMounted = true;
     getProjects()
       .then((data) => {
         if (!isMounted) return;
-        if (Array.isArray(data) && data.length > 0) {
-          setPortfolioData(mapApiProjects(data));
+        if (Array.isArray(data)) {
+          const mapped = mapApiProjects(data);
+          setPortfolioData((prev) =>
+            JSON.stringify(prev) === JSON.stringify(mapped) ? prev : mapped,
+          );
         }
       })
       .catch(() => {});
@@ -144,6 +106,22 @@ export default function Section1() {
       isMounted = false;
     };
   }, []);
+
+  const filterOptions = useMemo<FilterOption[]>(() => {
+    const seen = new Map<string, string>();
+    for (const item of portfolioData) {
+      if (!seen.has(item.category)) {
+        seen.set(item.category, item.categoryLabel);
+      }
+    }
+    return [
+      { value: "all", label: "All Work" },
+      ...Array.from(seen.entries()).map(([value, label]) => ({
+        value,
+        label,
+      })),
+    ];
+  }, [portfolioData]);
 
   return (
     <section className="sec-1-portfolio-1 overflow-hidden pt-150 pb-110 border-bottom-100">
@@ -161,12 +139,12 @@ export default function Section1() {
         </div>
       </div>
       <div className="container">
-        <PortfolioFilterSort items={portfolioData}>
+        <PortfolioFilterSort items={portfolioData} filterOptions={filterOptions}>
           {(visibleItems, { hasMore, onLoadMore }) => (
             <div className="row g-4 justify-content-center">
-              {visibleItems.map((item, idx) => (
+              {visibleItems.map((item) => (
                 <PortfolioCard1
-                  key={`${item.title}-${idx}`}
+                  key={`${item.id}-${item.title}`}
                   classList={item.classList}
                   link={item.link}
                   img={item.img}

@@ -1,7 +1,12 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import RevealText from "@/shared/effects/RevealText";
-import { getProjects, Project } from "@/services/api";
+import {
+  getImgSrc,
+  getProjects,
+  readCachedProjects,
+  type Project,
+} from "@/services/api";
 
 const ARROW_ICON = (
   <svg
@@ -18,21 +23,17 @@ const ARROW_ICON = (
   </svg>
 );
 
-const getInitialCache = (): Project[] => {
-  try {
-    const cached = localStorage.getItem("hmoni_projects");
-    if (cached) {
-      const parsed = JSON.parse(cached);
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-    }
-  } catch {
-    // Ignore invalid cached data and fetch projects from the API.
+function formatCardMeta(p: Project): string {
+  const base = (p.location || p.client || "").trim();
+  const year = (p.release_date || "").trim();
+  if (base && year && !base.includes(year)) {
+    return `${base} — ${year}`;
   }
-  return [];
-};
+  return base || year || "GLOBAL — 2026";
+}
 
 export default function Section3() {
-  const [projects, setProjects] = useState<Project[]>(getInitialCache);
+  const [projects, setProjects] = useState<Project[]>(readCachedProjects);
   const [isLoading, setIsLoading] = useState<boolean>(
     () => projects.length === 0,
   );
@@ -42,8 +43,10 @@ export default function Section3() {
     getProjects()
       .then((data) => {
         if (!isMounted) return;
-        if (Array.isArray(data) && data.length > 0) {
-          setProjects(data);
+        if (Array.isArray(data)) {
+          setProjects((prev) =>
+            JSON.stringify(prev) === JSON.stringify(data) ? prev : data,
+          );
         }
         setIsLoading(false);
       })
@@ -56,23 +59,10 @@ export default function Section3() {
     };
   }, []);
 
-  const getImgSrc = (img?: string) => {
-    if (!img) return "/assets/imgs/pages/home-13/sec-3-img-1.webp";
-    if (
-      img.startsWith("http://") ||
-      img.startsWith("https://") ||
-      img.startsWith("data:")
-    ) {
-      return img;
-    }
-    if (img.startsWith("/")) {
-      return img;
-    }
-    if (img.startsWith("uploads/") || img.startsWith("storage/")) {
-      return `https://manage.hmoni.com/${img}`;
-    }
-    return `/assets/imgs/pages/home-13/${img}`;
-  };
+  const visibleProjects = useMemo(() => {
+    const featured = projects.filter((p) => p.featured !== false);
+    return featured.length > 0 ? featured : projects.slice(0, 4);
+  }, [projects]);
 
   return (
     <section className="sec-3-home-13" aria-label="Selected Projects">
@@ -135,68 +125,72 @@ export default function Section3() {
         </header>
 
         <div className="sec-3-home-13__list">
-          {isLoading && projects.length === 0 ? (
+          {isLoading && visibleProjects.length === 0 ? (
             <div className="d-flex flex-column gap-4 w-100 py-3">
               <div className="proj-skeleton-card"></div>
               <div className="proj-skeleton-card"></div>
             </div>
           ) : (
-            projects.map((p, i) => (
-              <article key={p.id || i} className="sec-3-home-13__card">
-                <div className="sec-3-home-13__card-meta">
-                  <p className="sec-3-home-13__card-loc mb-0">
-                    {p.location || "GLOBAL — 2024"}
-                  </p>
-                  <h3 className="sec-3-home-13__card-title mb-0 reveal-text">
-                    <RevealText>{p.title}</RevealText>
-                  </h3>
+            visibleProjects.map((p, i) => {
+              const detailLink =
+                p.link && p.link !== "/portfolio-details-1"
+                  ? p.link
+                  : `/portfolio-details-1?id=${p.id}`;
+              return (
+                <article key={p.id || i} className="sec-3-home-13__card">
+                  <div className="sec-3-home-13__card-meta">
+                    <p className="sec-3-home-13__card-loc mb-0">
+                      {formatCardMeta(p)}
+                    </p>
+                    <h3 className="sec-3-home-13__card-title mb-0 reveal-text">
+                      <RevealText>{p.title}</RevealText>
+                    </h3>
+                    <Link className="sec-3-home-13__card-link" to={detailLink}>
+                      <span>VIEW DETAILS</span>
+                      <span
+                        className="sec-3-home-13__card-link-dots"
+                        aria-hidden="true"
+                      >
+                        • • •
+                      </span>
+                    </Link>
+                  </div>
                   <Link
-                    className="sec-3-home-13__card-link"
-                    to={p.link || "/portfolio-details-1"}
+                    className="sec-3-home-13__card-media anim-zoomin-wrap"
+                    to={detailLink}
                   >
-                    <span>VIEW DETAILS</span>
-                    <span
-                      className="sec-3-home-13__card-link-dots"
-                      aria-hidden="true"
-                    >
-                      • • •
-                    </span>
+                    <img
+                      className="anim-zoomin"
+                      data-speed=".8"
+                      src={getImgSrc(p.img)}
+                      alt={p.title}
+                      loading="lazy"
+                    />
                   </Link>
-                </div>
-                <Link
-                  className="sec-3-home-13__card-media anim-zoomin-wrap"
-                  to={p.link || "/portfolio-details-1"}
-                >
-                  <img
-                    className="anim-zoomin"
-                    data-speed=".8"
-                    src={getImgSrc(p.img)}
-                    alt={p.title}
-                    loading="lazy"
-                  />
-                </Link>
-                <div className="sec-3-home-13__card-info">
-                  <p className="sec-3-home-13__card-desc mb-0">
-                    {p.description ||
-                      "Bespoke digital architecture and engineering."}
-                  </p>
-                  <dl className="sec-3-home-13__card-specs mb-0">
-                    <div className="sec-3-home-13__card-row">
-                      <dt>CATEGORY</dt>
-                      <dd>{p.category || "Residential"}</dd>
-                    </div>
-                    <div className="sec-3-home-13__card-row">
-                      <dt>SIZE</dt>
-                      <dd>{p.size || "Custom System"}</dd>
-                    </div>
-                    <div className="sec-3-home-13__card-row">
-                      <dt>SERVICE</dt>
-                      <dd>{p.service || "Engineering"}</dd>
-                    </div>
-                  </dl>
-                </div>
-              </article>
-            ))
+                  <div className="sec-3-home-13__card-info">
+                    <p className="sec-3-home-13__card-desc mb-0">
+                      {p.description ||
+                        p.intro ||
+                        "Bespoke digital architecture and engineering."}
+                    </p>
+                    <dl className="sec-3-home-13__card-specs mb-0">
+                      <div className="sec-3-home-13__card-row">
+                        <dt>CATEGORY</dt>
+                        <dd>{p.category || "UI / UX Design"}</dd>
+                      </div>
+                      <div className="sec-3-home-13__card-row">
+                        <dt>{p.size ? "SIZE" : p.client ? "CLIENT" : "SIZE"}</dt>
+                        <dd>{p.size || p.client || "Custom System"}</dd>
+                      </div>
+                      <div className="sec-3-home-13__card-row">
+                        <dt>SERVICE</dt>
+                        <dd>{p.service || p.role || "Engineering"}</dd>
+                      </div>
+                    </dl>
+                  </div>
+                </article>
+              );
+            })
           )}
         </div>
       </div>

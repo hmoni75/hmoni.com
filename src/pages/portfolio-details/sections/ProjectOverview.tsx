@@ -30,8 +30,12 @@ function InfoRow({ label, value }: { label: string; value: string }) {
 
 export default function ProjectOverview({
   project,
+  prevProject,
+  nextProject,
 }: {
   project?: Project | null;
+  prevProject?: Project | null;
+  nextProject?: Project | null;
 }) {
   const title = project?.title || "Nebula";
   const subtitle =
@@ -40,6 +44,9 @@ export default function ProjectOverview({
   const releaseDate = project?.release_date || "2026";
   const role = project?.role || project?.service || "Lead Designer & Engineer";
   const duration = project?.duration || project?.size || "6 Weeks";
+  const category = project?.category || "";
+  const location =
+    project?.location && project.location !== client ? project.location : "";
   const intro =
     project?.intro ||
     project?.description ||
@@ -62,37 +69,69 @@ export default function ProjectOverview({
           "Modular UI components for consistency and scalability",
           "Visual hierarchy focused on usability and conversion",
         ];
+  const areCompactTags = tags.every((t) => t.length <= 36);
 
-  const rawGallery =
-    project?.images && project.images.length > 0
-      ? project.images
-      : project?.img
-        ? [project.img, ...FALLBACK_GALLERY.slice(0, 3)]
-        : FALLBACK_GALLERY;
+  // Use only authentic CMS gallery screens when a project is loaded — never pad with unrelated template stock photos.
+  const cmsGallery = project
+    ? (project.images || []).map((s) => s.trim()).filter(Boolean)
+    : FALLBACK_GALLERY;
 
+  // Partition screens cleanly so no uploaded image repeats across the slider, hero feature, and 2-up detail grid:
+  // - 0 screens: no slider, cover shown as full-width feature, no bottom split
+  // - 1 screen: no slider, cover shown as full-width feature, 1 screen shown full-width before Outcome (if distinct)
+  // - 2-3 screens: top 2-column slider shows all gallery screens, cover shown as full-width feature
+  // - 4+ screens: top 2-column slider shows first N-2 screens, cover shown as full-width feature, bottom 2-up grid shows final 2 screens
+  const showSlider = cmsGallery.length >= 2;
   const sliderImages =
-    rawGallery.length >= 2 ? rawGallery : [...rawGallery, ...FALLBACK_GALLERY.slice(0, 2)];
+    cmsGallery.length >= 4 ? cmsGallery.slice(0, -2) : cmsGallery;
 
   const featureImg = getImgSrc(
-    rawGallery[0] || project?.img,
+    project?.img || cmsGallery[0],
     "/assets/imgs/pages/img-181.webp",
   );
-  const splitImgA = getImgSrc(
-    rawGallery[1] || project?.img,
-    "/assets/imgs/pages/img-182.webp",
-  );
-  const splitImgB = getImgSrc(
-    rawGallery[2] || rawGallery[0] || project?.img,
-    "/assets/imgs/pages/img-183.webp",
-  );
+
+  const singleDetailImg =
+    cmsGallery.length === 1 && cmsGallery[0] !== project?.img
+      ? getImgSrc(cmsGallery[0], "/assets/imgs/pages/img-182.webp")
+      : null;
+
+  const splitPair =
+    cmsGallery.length >= 4
+      ? [
+          getImgSrc(
+            cmsGallery[cmsGallery.length - 2],
+            "/assets/imgs/pages/img-182.webp",
+          ),
+          getImgSrc(
+            cmsGallery[cmsGallery.length - 1],
+            "/assets/imgs/pages/img-183.webp",
+          ),
+        ]
+      : null;
 
   const demoUrl = project?.demo_url?.trim() || "";
+
+  const prevLink = prevProject
+    ? prevProject.link && prevProject.link !== "/portfolio-details-1"
+      ? prevProject.link
+      : `/portfolio-details-1?id=${prevProject.id}`
+    : null;
+  const nextLink = nextProject
+    ? nextProject.link && nextProject.link !== "/portfolio-details-1"
+      ? nextProject.link
+      : `/portfolio-details-1?id=${nextProject.id}`
+    : null;
 
   return (
     <section className="sec-1-portfolio-details-1 overflow-hidden pt-150 pb-100">
       <div className="container">
         <div className="row g-3 align-items-end">
           <div className="col-md-9">
+            {category ? (
+              <span className="d-inline-block text-uppercase fz-font-label fw-600 neutral-500 mb-2">
+                {category}
+              </span>
+            ) : null}
             <h1 className="fz-ds-1 lh-1 fw-500 d-flex mb-0">{title}</h1>
             <h5 className="fw-600 mb-0 mt-2">{subtitle}</h5>
           </div>
@@ -146,6 +185,7 @@ export default function ProjectOverview({
           </div>
           <div className="col-lg-7">
             <InfoRow label="Client" value={client} />
+            {location ? <InfoRow label="Location" value={location} /> : null}
             <InfoRow label="Release Date" value={releaseDate} />
             <InfoRow label="Role" value={role} />
             <InfoRow label="Duration" value={duration} />
@@ -154,36 +194,39 @@ export default function ProjectOverview({
         </div>
       </div>
 
-      <SwiperDynamic
-        key={project?.id || "default-project-slider"}
-        className="swiper about-me-slider-active pt-60 mb-60 at-item-anime-area"
-        slidesPerView={2}
-        spaceBetween={24}
-        loop={sliderImages.length > 2}
-        breakpoints={{
-          576: { slidesPerView: 1, spaceBetween: 24 },
-          768: { slidesPerView: 1, spaceBetween: 24 },
-          992: { slidesPerView: 2, spaceBetween: 30 },
-        }}
-      >
-        {sliderImages.map((src, index) => (
-          <div
-            key={`${src}-${index}`}
-            className="about-me-slider-thumb at-item-anime marque"
-          >
-            <img
-              src={getImgSrc(src, "/assets/imgs/pages/img-177.webp")}
-              alt={`${title} showcase ${index + 1}`}
-              width={770}
-              height={560}
-              className="w-100 rounded-4"
-              loading="lazy"
-            />
-          </div>
-        ))}
-      </SwiperDynamic>
+      {showSlider && (
+        <SwiperDynamic
+          key={`${project?.id || "default"}-${sliderImages.length}`}
+          className="swiper about-me-slider-active pt-60 mb-60 at-item-anime-area"
+          slidesPerView={2}
+          spaceBetween={24}
+          loop={sliderImages.length > 2}
+          breakpoints={{
+            576: { slidesPerView: 1, spaceBetween: 24 },
+            768: { slidesPerView: 1, spaceBetween: 24 },
+            992: { slidesPerView: 2, spaceBetween: 30 },
+          }}
+        >
+          {sliderImages.map((src, index) => (
+            <div
+              key={`${src}-${index}`}
+              className="about-me-slider-thumb at-item-anime marque"
+            >
+              <img
+                src={getImgSrc(src, "/assets/imgs/pages/img-177.webp")}
+                alt={`${title} showcase ${index + 1}`}
+                width={770}
+                height={560}
+                className="w-100 rounded-4"
+                style={{ objectFit: "cover" }}
+                loading="lazy"
+              />
+            </div>
+          ))}
+        </SwiperDynamic>
+      )}
 
-      <div className="container">
+      <div className={`container ${showSlider ? "" : "mt-50"}`.trim()}>
         <div className="row">
           <div className="col-lg-5">
             <div className="sec-2-home-5__card sec-2-home-5__card--list d-flex align-items-center">
@@ -196,13 +239,26 @@ export default function ProjectOverview({
           </div>
           <div className="col-lg-7">
             <p className="fz-font-xl neutral-900 mt-40">{challenge}</p>
-            <ul className="ps-4 mt-4">
-              {tags.map((item, idx) => (
-                <li key={idx} className="neutral-950">
-                  {item}
-                </li>
-              ))}
-            </ul>
+            {areCompactTags ? (
+              <div className="d-flex flex-wrap gap-2 mt-4">
+                {tags.map((item, idx) => (
+                  <span
+                    key={idx}
+                    className="border rounded-pill px-3 py-1 fz-font-sm neutral-900"
+                  >
+                    {item}
+                  </span>
+                ))}
+              </div>
+            ) : (
+              <ul className="ps-4 mt-4">
+                {tags.map((item, idx) => (
+                  <li key={idx} className="neutral-950">
+                    {item}
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
         </div>
       </div>
@@ -216,6 +272,7 @@ export default function ProjectOverview({
               width={1200}
               height={700}
               className="w-100 rounded-4"
+              style={{ objectFit: "cover" }}
               loading="lazy"
             />
           </div>
@@ -236,27 +293,46 @@ export default function ProjectOverview({
 
       <div className="container">
         <div className="row">
-          <div className="col-md-6 py-5">
-            <img
-              src={splitImgA}
-              alt={`${title} detail 1`}
-              width={600}
-              height={400}
-              className="w-100 rounded-4"
-              loading="lazy"
-            />
-          </div>
-          <div className="col-md-6 py-5">
-            <img
-              src={splitImgB}
-              alt={`${title} detail 2`}
-              width={600}
-              height={400}
-              className="w-100 rounded-4"
-              loading="lazy"
-            />
-          </div>
-          <div className="col-lg-5">
+          {singleDetailImg ? (
+            <div className="col-12 py-5">
+              <img
+                src={singleDetailImg}
+                alt={`${title} detail`}
+                width={1200}
+                height={700}
+                className="w-100 rounded-4"
+                style={{ objectFit: "cover" }}
+                loading="lazy"
+              />
+            </div>
+          ) : null}
+          {splitPair ? (
+            <>
+              <div className="col-md-6 py-5">
+                <img
+                  src={splitPair[0]}
+                  alt={`${title} detail 1`}
+                  width={600}
+                  height={400}
+                  className="w-100 rounded-4"
+                  style={{ objectFit: "cover" }}
+                  loading="lazy"
+                />
+              </div>
+              <div className="col-md-6 py-5">
+                <img
+                  src={splitPair[1]}
+                  alt={`${title} detail 2`}
+                  width={600}
+                  height={400}
+                  className="w-100 rounded-4"
+                  style={{ objectFit: "cover" }}
+                  loading="lazy"
+                />
+              </div>
+            </>
+          ) : null}
+          <div className={`col-lg-5 ${singleDetailImg || splitPair ? "" : "mt-50"}`.trim()}>
             <div className="sec-2-home-5__card sec-2-home-5__card--list d-flex align-items-center">
               <ul className="sec-2-home-5__list list-unstyled mb-0">
                 <li className="sec-2-home-5__list-item">
@@ -265,10 +341,53 @@ export default function ProjectOverview({
               </ul>
             </div>
           </div>
-          <div className="col-lg-7">
+          <div className={`col-lg-7 ${singleDetailImg || splitPair ? "" : "mt-lg-50"}`.trim()}>
             <p className="fz-font-xl fw-500 neutral-900 mt-40">{outcome}</p>
           </div>
         </div>
+
+        {(prevLink || nextLink) && (
+          <div className="row mt-60 pt-40 border-top-100 align-items-center g-3">
+            <div className="col-md-5">
+              {prevLink && prevProject ? (
+                <Link
+                  to={prevLink}
+                  className="d-inline-flex flex-column text-decoration-none"
+                >
+                  <span className="text-uppercase fz-font-label neutral-500">
+                    ← Previous Case Study
+                  </span>
+                  <span className="fz-font-xl fw-600 neutral-900 common-underline mt-1">
+                    {prevProject.title}
+                  </span>
+                </Link>
+              ) : null}
+            </div>
+            <div className="col-md-2 text-md-center">
+              <Link
+                to="/portfolio"
+                className="text-uppercase fz-font-label fw-600 neutral-900 common-underline"
+              >
+                All Works
+              </Link>
+            </div>
+            <div className="col-md-5 text-md-end">
+              {nextLink && nextProject ? (
+                <Link
+                  to={nextLink}
+                  className="d-inline-flex flex-column align-items-md-end text-decoration-none"
+                >
+                  <span className="text-uppercase fz-font-label neutral-500">
+                    Next Case Study →
+                  </span>
+                  <span className="fz-font-xl fw-600 neutral-900 common-underline mt-1">
+                    {nextProject.title}
+                  </span>
+                </Link>
+              ) : null}
+            </div>
+          </div>
+        )}
       </div>
     </section>
   );

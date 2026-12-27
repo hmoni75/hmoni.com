@@ -45,9 +45,9 @@ export default function PortfolioCard1({ link, img, title, description, tags, cl
             <ul className="d-flex justify-content-md-end flex-wrap text-nowrap">
               {tags.map((tag, i) => (
                 <li key={i}>
-                  <a href={tag.href} onClick={(e) => e.preventDefault()}>
+                  <Link to={tag.href && tag.href !== "#" ? tag.href : link}>
                     {tag.label}
-                  </a>
+                  </Link>
                 </li>
               ))}
             </ul>

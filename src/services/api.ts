@@ -564,7 +564,13 @@ function mapRawProject(p: Record<string, unknown>, idx: number): Project {
       p.img || p.image || p.url || p.src || p.image_url || p.path || "",
     ),
     status: String(p.status || "Published"),
-    featured: p.featured !== undefined ? Boolean(p.featured) : true,
+    featured:
+      p.featured !== undefined && p.featured !== null
+        ? p.featured !== false &&
+          p.featured !== 0 &&
+          p.featured !== "0" &&
+          String(p.featured).toLowerCase() !== "false"
+        : true,
     description: String(p.description || p.desc || ""),
     tags: parseArrayField(p.tags, p.tags_json),
     client: String(p.client || p.client_name || ""),
@@ -579,20 +585,50 @@ function mapRawProject(p: Record<string, unknown>, idx: number): Project {
   };
 }
 
+export function readCachedProjects(): Project[] {
+  return readCache("hmoni_projects", DEFAULT_PROJECTS);
+}
+
+export function findProjectInList(
+  list: Project[],
+  idOrSlug?: string | number | null,
+): Project | null {
+  if (!Array.isArray(list) || list.length === 0) return null;
+  if (
+    idOrSlug !== undefined &&
+    idOrSlug !== null &&
+    String(idOrSlug).trim() !== ""
+  ) {
+    const key = String(idOrSlug).trim();
+    const numKey = Number(key);
+    const found = list.find(
+      (p) =>
+        (Number.isFinite(numKey) && p.id === numKey) ||
+        p.slug === key.toLowerCase(),
+    );
+    if (found) return found;
+  }
+  return list[0] || null;
+}
+
 export async function getProjects(): Promise<Project[]> {
   for (const url of buildEndpoints("projects", "projects")) {
     try {
-      const res = await fetch(url, { headers: { Accept: "application/json" } });
+      const res = await fetch(url, {
+        cache: "no-store",
+        headers: { Accept: "application/json" },
+      });
       if (!res.ok) continue;
       const json = await res.json();
-      const rawList = Array.isArray(json)
+      const isDirectArray = Array.isArray(json);
+      const rawList = isDirectArray
         ? json
         : json.data || json.projects || json.items || [];
-      if (Array.isArray(rawList) && rawList.length > 0) {
+      if (Array.isArray(rawList)) {
         const mapped = rawList
           .map((p: Record<string, unknown>, idx: number) => mapRawProject(p, idx))
-          .filter((p) => Boolean(p.title));
-        if (mapped.length > 0) {
+          .filter((p) => Boolean(p.title) && p.status !== "Draft");
+        if (mapped.length > 0 || isDirectArray) {
           writeCache("hmoni_projects", mapped);
           return mapped;
         }
@@ -608,17 +644,7 @@ export async function getProjectByIdOrSlug(
   idOrSlug?: string | number | null,
 ): Promise<Project> {
   const all = await getProjects();
-  if (idOrSlug !== undefined && idOrSlug !== null && String(idOrSlug).trim() !== "") {
-    const key = String(idOrSlug).trim();
-    const numKey = Number(key);
-    const found = all.find(
-      (p) =>
-        (Number.isFinite(numKey) && p.id === numKey) ||
-        p.slug === key.toLowerCase(),
-    );
-    if (found) return found;
-  }
-  return all[0] || DEFAULT_PROJECTS[0];
+  return findProjectInList(all, idOrSlug) || DEFAULT_PROJECTS[0];
 }
 
 // -------------------------------------------------------------

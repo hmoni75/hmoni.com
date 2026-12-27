@@ -1,10 +1,16 @@
 import { useMemo, useState, type ReactNode } from "react";
 
-export type FilterValue = "all" | "design" | "photography" | "marketing";
+export type FilterValue = string;
 export type SortValue = "latest" | "oldest" | "most-popular";
+
+export type FilterOption = {
+    value: FilterValue;
+    label: string;
+};
 
 export type PortfolioFilterSortItem = {
     category: FilterValue;
+    featured?: boolean;
     [key: string]: unknown;
 };
 
@@ -13,10 +19,10 @@ export type LoadMoreProps = {
     onLoadMore: () => void;
 };
 
-const INITIAL_PAGE_SIZE = 4;
+const INITIAL_PAGE_SIZE = 6;
 const LOAD_MORE_SIZE = 4;
 
-const FILTER_OPTIONS: { value: FilterValue; label: string }[] = [
+const DEFAULT_FILTER_OPTIONS: FilterOption[] = [
     { value: "all", label: "All Work" },
     { value: "design", label: "UI / UX Design" },
     { value: "photography", label: "Photography" },
@@ -26,6 +32,8 @@ const FILTER_OPTIONS: { value: FilterValue; label: string }[] = [
 type PortfolioFilterSortProps<T extends PortfolioFilterSortItem> = {
     items: T[];
     children: (visibleItems: T[], loadMoreProps: LoadMoreProps) => ReactNode;
+    /** Optional dynamic category tabs derived from CMS data */
+    filterOptions?: FilterOption[];
     /** When false, only load-more logic is used (no filter/sort bar). Default true. */
     showFilterSortBar?: boolean;
     /** Optional: extra class for the filter column (e.g. "col-lg-8 mx-auto" for centered layout) */
@@ -39,6 +47,7 @@ type PortfolioFilterSortProps<T extends PortfolioFilterSortItem> = {
 export default function PortfolioFilterSort<T extends PortfolioFilterSortItem>({
     items,
     children,
+    filterOptions = DEFAULT_FILTER_OPTIONS,
     showFilterSortBar = true,
     filterColumnClassName = "col-lg-8",
     filterFlexClassName = "",
@@ -48,20 +57,30 @@ export default function PortfolioFilterSort<T extends PortfolioFilterSortItem>({
     const [sortBy, setSortBy] = useState<SortValue>("latest");
     const [visibleCount, setVisibleCount] = useState(INITIAL_PAGE_SIZE);
 
+    const effectiveFilter = useMemo(() => {
+        if (activeFilter === "all") return "all";
+        return filterOptions.some((opt) => opt.value === activeFilter)
+            ? activeFilter
+            : "all";
+    }, [activeFilter, filterOptions]);
+
     const filteredAndSortedItems = useMemo(() => {
         if (!showFilterSortBar) return items;
         let result = items.filter(
-            (item) => activeFilter === "all" || item.category === activeFilter
+            (item) =>
+                effectiveFilter === "all" ||
+                item.category.toLowerCase() === effectiveFilter.toLowerCase()
         );
         if (sortBy === "oldest") {
             result = [...result].reverse();
         }
         if (sortBy === "most-popular") {
-            // Placeholder: keep order or apply custom logic later
-            result = [...result];
+            result = [...result].sort(
+                (a, b) => Number(Boolean(b.featured)) - Number(Boolean(a.featured))
+            );
         }
         return result;
-    }, [items, activeFilter, sortBy, showFilterSortBar]);
+    }, [items, effectiveFilter, sortBy, showFilterSortBar]);
 
     const visibleItems = useMemo(
         () => filteredAndSortedItems.slice(0, visibleCount),
@@ -87,11 +106,11 @@ export default function PortfolioFilterSort<T extends PortfolioFilterSortItem>({
                 ) : null}
                 <div className={filterColumnClassName}>
                     <div className={`filter-portfolio d-flex flex-wrap align-items-center gap-2 ${filterFlexClassName}`.trim()}>
-                        {FILTER_OPTIONS.map(({ value, label }) => (
+                        {filterOptions.map(({ value, label }) => (
                             <button
                                 key={value}
                                 type="button"
-                                className={`at-btn filter-btn btn-sm ${activeFilter === value ? "active" : ""}`}
+                                className={`at-btn filter-btn btn-sm ${effectiveFilter === value ? "active" : ""}`}
                                 data-filter={value}
                                 onClick={() => {
                                     setActiveFilter(value);
