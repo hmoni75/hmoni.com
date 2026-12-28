@@ -4023,13 +4023,6 @@ input[type=color] {
   white-space: nowrap;
 }
 
-@media (min-width: 1200px) {
-  .sec-3-home-12__header,
-  .sec-3-home-12__grid {
-    max-width: 100%;
-  }
-}
-
 @media only screen and (min-width: 1400px) and (max-width: 1599px) {
   .sec-3-home-12 {
     padding-top: 100px;
@@ -4200,6 +4193,8 @@ input[type=color] {
   align-items: center;
   text-align: center;
   row-gap: 16px;
+  max-width: 1280px;
+  margin-inline: auto;
   margin-bottom: 64px;
 }
 
@@ -4297,12 +4292,6 @@ input[type=color] {
   line-height: 1.5;
   letter-spacing: -0.02em;
   color: var(--at-neutral-500);
-}
-
-@media (min-width: 1200px) {
-  .sec-4-home-12__row {
-    max-width: 100%;
-  }
 }
 
 @media only screen and (min-width: 1400px) and (max-width: 1599px) {
@@ -5555,23 +5544,31 @@ input[type=color] {
 
 @media (min-width: 1200px) {
   .sec-7-home-13 {
-    padding-left: 0;
-    padding-right: 0;
+    padding-left: 3rem;
+    padding-right: 3rem;
   }
 
   .sec-7-home-13__inner {
     width: 100%;
-    max-width: 2200px;
+    max-width: 1280px;
     margin-left: auto;
     margin-right: auto;
-    padding-left: 3rem;
-    padding-right: 3rem;
+    padding-left: 0;
+    padding-right: 0;
+    grid-template-columns: 520px 1fr;
+    gap: 56px;
+  }
+
+  .sec-7-home-13__media,
+  .sec-7-home-13__content {
+    height: 660px;
+    min-height: 660px;
   }
 }
 
 @media only screen and (min-width: 1400px) and (max-width: 1599px) {
   .sec-7-home-13 {
-    padding: 96px 0;
+    padding: 96px 3rem;
   }
 
   .sec-7-home-13__inner {
@@ -5588,7 +5585,7 @@ input[type=color] {
 
 @media only screen and (min-width: 1200px) and (max-width: 1399px) {
   .sec-7-home-13 {
-    padding: 80px 0;
+    padding: 80px 3rem;
   }
 
   .sec-7-home-13__inner {
