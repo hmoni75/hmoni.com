@@ -39,6 +39,8 @@ export default function PortfolioDetailsPage() {
     [allProjects, idOrSlug],
   );
 
+  const ogImage = project?.cover_img?.trim() || project?.img;
+
   return (
     <>
       <PageMeta
@@ -46,7 +48,7 @@ export default function PortfolioDetailsPage() {
           project ? `${project.title} — Case Study` : "H Moni - Project Details"
         }
         description={project?.description || project?.intro}
-        image={project?.img ? getImgSrc(project.img) : undefined}
+        image={ogImage ? getImgSrc(ogImage) : undefined}
       />
       <ProjectOverview project={project} />
     </>

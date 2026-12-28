@@ -215,7 +215,8 @@ export default function ProjectOverview({
   const subtitle =
     project?.service || project?.role || "Product UI/UX & Full-Stack Engineering";
   const demoUrl = project?.demo_url?.trim() || "";
-  const coverSrc = project?.img ? getImgSrc(project.img) : "";
+  const rawCover = project?.cover_img?.trim() || project?.img || "";
+  const coverSrc = rawCover ? getImgSrc(rawCover) : "";
 
   const allSections =
     project?.sections && project.sections.length > 0

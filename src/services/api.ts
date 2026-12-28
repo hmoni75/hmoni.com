@@ -100,6 +100,7 @@ export interface Project {
   link?: string;
   demo_url?: string;
   img: string;
+  cover_img?: string;
   status?: string;
   featured?: boolean;
   description?: string;
@@ -657,6 +658,9 @@ function mapRawProject(p: Record<string, unknown>, idx: number): Project {
     img: String(
       p.img || p.image || p.url || p.src || p.image_url || p.path || "",
     ),
+    cover_img: String(
+      p.cover_img || p.cover_image || p.details_cover || "",
+    ).trim(),
     status: String(p.status || "Published"),
     featured:
       p.featured !== undefined && p.featured !== null
