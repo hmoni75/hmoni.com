@@ -60,7 +60,7 @@ export default function Header1({
                 <button
                   type="button"
                   onClick={() => downloadCv()}
-                  className="at-btn text-white rounded-pill px-4 py-2 fz-14 fw-600 d-inline-flex align-items-center gap-2 border-0 text-decoration-none"
+                  className="at-btn at-header-cv-btn text-white rounded-pill px-4 py-2 fz-14 fw-600 d-inline-flex align-items-center gap-2 border-0 text-decoration-none"
                   style={{ backgroundColor: "#F0460E", cursor: "pointer" }}
                   aria-label="Download CV"
                 >

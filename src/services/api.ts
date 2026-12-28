@@ -2432,7 +2432,11 @@ export async function downloadCv(): Promise<void> {
           json?.file_url ||
           json?.url;
         if (fileUrl && !String(fileUrl).endsWith("/api/cv")) {
-          window.open(getImgSrc(fileUrl, fileUrl), "_blank");
+          const resolvedUrl = getImgSrc(fileUrl, fileUrl);
+          const opened = window.open(resolvedUrl, "_blank");
+          if (!opened) {
+            window.location.assign(resolvedUrl);
+          }
           return;
         }
       }

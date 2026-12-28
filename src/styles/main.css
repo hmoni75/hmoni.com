@@ -1729,17 +1729,128 @@ input[type=color] {
 }
 
 @media (max-width: 767.98px) {
-  .at-offcanvas-2-area.menu-open {
-    width: 100%;
-    height: 100%;
-    top: 0;
-    right: 0;
+  .at-header-area.at-header-spacing {
+    padding: 14px 0;
   }
 
-  .at-offcanvas-2-area .offcanvas-bg {
+  .at-header-area .row > .col-6:first-child {
+    flex: 0 0 auto;
+    width: 36%;
+  }
+
+  .at-header-area .row > .col-6:last-child {
+    flex: 0 0 auto;
+    width: 64%;
+  }
+
+  .at-header-area .at-header-logo img {
+    width: 98px;
+    height: auto;
+  }
+
+  .at-header-area .at-header-right {
+    gap: 10px !important;
+    flex-wrap: nowrap;
+  }
+
+  .at-header-area .at-header-cv-btn {
+    white-space: nowrap;
+    flex-shrink: 0;
+    padding: 8px 14px !important;
+    font-size: 13px !important;
+    line-height: 1.2 !important;
+    letter-spacing: -0.01em;
+    gap: 6px !important;
+  }
+
+  .at-header-area .at-header-cv-btn span {
+    white-space: nowrap;
+    overflow: visible;
+  }
+
+  .at-header-area .at-header-cv-btn svg {
+    width: 14px;
+    height: 14px;
+    flex-shrink: 0;
+  }
+
+  .hamburger-sticky-menu {
+    transition:
+      opacity 0.25s ease,
+      transform 0.25s cubic-bezier(0.22, 1, 0.36, 1),
+      visibility 0.25s linear;
+    transition-delay: 0s;
+  }
+
+  .body-overlay.sidebar-overlay {
+    transition:
+      opacity 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+      visibility 0.34s linear;
+  }
+
+  .at-offcanvas-2-area,
+  .at-offcanvas-2-area.menu-open {
+    position: fixed;
+    inset: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 1000;
+    overflow: hidden;
+  }
+
+  .at-offcanvas-2-area {
+    pointer-events: none;
+    visibility: hidden;
+    transform: translate3d(104%, 0, 0);
+    will-change: transform;
+    transition:
+      transform 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+      visibility 0s linear 0.38s !important;
+    transition-delay: 0s, 0.38s !important;
+  }
+
+  .at-offcanvas-2-area.menu-open {
+    pointer-events: auto;
+    visibility: visible;
+    transform: translate3d(0, 0, 0);
+    transition:
+      transform 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+      visibility 0s linear 0s !important;
+    transition-delay: 0s, 0s !important;
+  }
+
+  .at-offcanvas-2-area .offcanvas-bg,
+  .at-offcanvas-2-area.menu-open .offcanvas-bg,
+  .at-offcanvas-2-area:not(.menu-open) .offcanvas-bg {
+    position: absolute;
     inset: 8px;
     width: auto;
+    height: auto;
+    margin: 0;
     border-radius: 20px;
+    clip-path: none !important;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: var(--at-neutral-0);
+    transition: none !important;
+    transition-delay: 0s !important;
+  }
+
+  .at-offcanvas-2-area .at-offcanvas-2-left,
+  .at-offcanvas-2-area.menu-open .at-offcanvas-2-left,
+  .at-offcanvas-2-area:not(.menu-open) .at-offcanvas-2-left,
+  .at-offcanvas-2-area .at-offcanvas-2-wrapper .at-header-logo,
+  .at-offcanvas-2-area.menu-open .at-header-logo {
+    opacity: 1 !important;
+    visibility: visible !important;
+    transform: none !important;
+    transition: none !important;
+    transition-delay: 0s !important;
+    animation: none !important;
   }
 
   .at-offcanvas-2-wrapper {
