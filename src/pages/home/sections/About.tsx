@@ -1,13 +1,34 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import Swiper from "swiper";
 import { Autoplay, FreeMode } from "swiper/modules";
 import RevealText from "@/shared/effects/RevealText";
+import {
+  getAboutExperiencesData,
+  readCachedAboutConfig,
+  type AboutPageConfig,
+} from "@/services/api";
 
 const BRANDS = [1, 2, 3, 4, 5, 6, 7];
 
 export default function Section6() {
   const slides = [...BRANDS, ...BRANDS, ...BRANDS];
   const sliderRef = useRef<HTMLDivElement | null>(null);
+  const [config, setConfig] = useState<AboutPageConfig>(readCachedAboutConfig);
+
+  useEffect(() => {
+    let active = true;
+    getAboutExperiencesData()
+      .then(({ config: nextCfg }) => {
+        if (!active) return;
+        setConfig((prev) =>
+          JSON.stringify(prev) === JSON.stringify(nextCfg) ? prev : nextCfg,
+        );
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     const el = sliderRef.current;
@@ -47,9 +68,13 @@ export default function Section6() {
         <span className="sec-6-home-12__topline" aria-hidden="true"></span>
         <div className="container-fluid container-2200 px-3 px-lg-5">
           <div className="sec-6-home-12__topbar-row">
-            <span className="sec-6-home-12__topbar-label">[ About Me ]</span>
             <span className="sec-6-home-12__topbar-label">
-              &copy; <span className="text-scramble">2012</span> H Moni
+              {config.homeAboutLabel}
+            </span>
+            <span className="sec-6-home-12__topbar-label">
+              &copy;{" "}
+              <span className="text-scramble">{config.homeAboutYear}</span> H
+              Moni
             </span>
           </div>
         </div>
@@ -57,14 +82,11 @@ export default function Section6() {
 
       <div className="container-fluid container-2200 px-3 px-lg-5">
         <div className="sec-6-home-12__lede-wrap">
-          <p className="sec-6-home-12__lede reveal-text mb-0">
-            <RevealText>
-              I’m a UI/UX designer driven by a passion for creating intuitive,
-              high-impact digital products. By blending thoughtful strategy,
-              refined visual design, and practical systems, I help ambitious
-              businesses turn complex ideas into seamless experiences that users
-              enjoy and trust.
-            </RevealText>
+          <p
+            key={config.homeAboutBio}
+            className="sec-6-home-12__lede reveal-text mb-0"
+          >
+            <RevealText>{config.homeAboutBio}</RevealText>
           </p>
         </div>
       </div>

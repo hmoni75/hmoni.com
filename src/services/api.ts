@@ -231,7 +231,10 @@ export interface ExperienceItem {
   period: string;
   role: string;
   company: string;
+  company_url?: string;
   description: string;
+  is_active?: boolean;
+  sort_order?: number;
 }
 
 export interface StatItem {
@@ -240,6 +243,8 @@ export interface StatItem {
   label: string;
   number_value: string;
   suffix: string;
+  is_active?: boolean;
+  sort_order?: number;
 }
 
 export interface TechStackItem {
@@ -248,6 +253,28 @@ export interface TechStackItem {
   category: string;
   icon_url: string;
   proficiency: string;
+  is_active?: boolean;
+  sort_order?: number;
+}
+
+export interface AboutPageConfig {
+  homeAboutLabel: string;
+  homeAboutYear: string;
+  homeAboutBio: string;
+  aboutGreeting: string;
+  aboutTitle: string;
+  aboutIntroBio: string;
+  aboutBannerImg: string;
+  aboutPrimaryCtaText: string;
+  aboutPrimaryCtaLink: string;
+  aboutShowCvButton: string;
+  experienceEyebrow: string;
+  experienceTitle: string;
+  experienceSubtitle: string;
+  statsHeadline: string;
+  skillsEyebrow: string;
+  skillsTitle: string;
+  skillsSubtitle: string;
 }
 
 export interface BlogItem {
@@ -1594,50 +1621,126 @@ export async function getSocials(): Promise<SocialLink[]> {
 }
 
 // -------------------------------------------------------------
-// 9. EXPERIENCE / CAREER TIMELINE
+// 9. EXPERIENCE / CAREER TIMELINE & ABOUT PAGE CONFIG
 // -------------------------------------------------------------
+export const DEFAULT_ABOUT_CONFIG: AboutPageConfig = {
+  homeAboutLabel: "[ About Me ]",
+  homeAboutYear: "2012",
+  homeAboutBio:
+    "I’m a UI/UX designer driven by a passion for creating intuitive, high-impact digital products. By blending thoughtful strategy, refined visual design, and practical systems, I help ambitious businesses turn complex ideas into seamless experiences that users enjoy and trust.",
+  aboutGreeting: "hi, i'm H Moni",
+  aboutTitle: "About me",
+  aboutIntroBio:
+    "I craft intuitive product interfaces, scalable design systems, and high-performing full-stack web experiences — helping ambitious teams turn complex ideas into timeless digital products.",
+  aboutBannerImg: "/assets/imgs/pages/img-137.webp",
+  aboutPrimaryCtaText: "See my work",
+  aboutPrimaryCtaLink: "/portfolio",
+  aboutShowCvButton: "true",
+  experienceEyebrow: "My journey",
+  experienceTitle: "Experience",
+  experienceSubtitle:
+    "Designing and engineering user-centered digital products with clarity, craft, and measurable business impact.",
+  statsHeadline:
+    "Years of Craft, Hundreds of Launches, and Trusted Global Partners",
+  skillsEyebrow: "my skills",
+  skillsTitle: "Tech Stack / Tools",
+  skillsSubtitle:
+    "I fuse modern product UI/UX systems, TypeScript engineering, and performant full-stack architecture to ship reliable digital experiences.",
+};
+
+export function readCachedAboutConfig(): AboutPageConfig {
+  return {
+    ...DEFAULT_ABOUT_CONFIG,
+    ...readCache("hmoni_about_config", DEFAULT_ABOUT_CONFIG),
+  };
+}
+
 const DEFAULT_EXPERIENCE: ExperienceItem[] = [
   {
     id: 1,
     period: "2022 — Present",
     role: "Lead Full-Stack Engineer & Product Designer",
     company: "H Moni Digital Studio",
-    description: "Leading digital product design, web engineering, and client architecture.",
+    company_url: "",
+    description:
+      "Architecting bespoke UI/UX design systems, SaaS platforms, and full-stack React & Next.js web applications for global clients.",
+    is_active: true,
+    sort_order: 1,
   },
   {
     id: 2,
     period: "2020 — 2022",
-    role: "Senior UI/UX Specialist",
-    company: "IT Incubation Center KUET",
-    description: "Designed SaaS platforms, design systems, and mentored startup product teams.",
+    role: "Senior UI/UX & Frontend Specialist",
+    company: "IT Incubation & Training Center KUET",
+    company_url: "",
+    description:
+      "Designed SaaS workflows, reusable component libraries, and mentored early-stage startup engineering teams.",
+    is_active: true,
+    sort_order: 2,
+  },
+  {
+    id: 3,
+    period: "2018 — 2020",
+    role: "Frontend Web Engineer",
+    company: "PixelCraft Digital",
+    company_url: "",
+    description:
+      "Built accessible, performance-optimized web interfaces and custom CMS integrations for creative agencies.",
+    is_active: true,
+    sort_order: 3,
   },
 ];
+
+function isRecordActive(val: unknown): boolean {
+  if (val === undefined || val === null) return true;
+  return (
+    val !== false &&
+    val !== 0 &&
+    val !== "0" &&
+    String(val).toLowerCase() !== "false"
+  );
+}
+
+function mapExperienceList(rawList: unknown[]): ExperienceItem[] {
+  return (rawList as Record<string, unknown>[])
+    .map((e, idx) => ({
+      id: Number(e.id) || idx + 1,
+      period: String(
+        e.period ||
+          (e.start_date && e.end_date
+            ? `${e.start_date} — ${e.end_date}`
+            : e.duration || "2022 — Present"),
+      ).trim(),
+      role: String(e.role || e.position || e.title || "").trim(),
+      company: String(e.company || e.organization || "").trim(),
+      company_url: String(e.company_url || e.url || "").trim(),
+      description: String(e.description || e.details || "").trim(),
+      is_active: isRecordActive(e.is_active),
+      sort_order: Number(e.sort_order) || idx + 1,
+    }))
+    .filter((e) => Boolean(e.role) && e.is_active !== false);
+}
+
+export function readCachedExperience(): ExperienceItem[] {
+  return readCache("hmoni_experience", DEFAULT_EXPERIENCE);
+}
 
 export async function getExperience(): Promise<ExperienceItem[]> {
   for (const url of buildEndpoints("experiences", "experiences")) {
     try {
-      const res = await fetch(url, { headers: { Accept: "application/json" } });
+      const res = await fetch(url, {
+        cache: "no-store",
+        headers: { Accept: "application/json" },
+      });
       if (!res.ok) continue;
       const json = await res.json();
-      const rawList = Array.isArray(json)
+      const isDirectArray = Array.isArray(json);
+      const rawList = isDirectArray
         ? json
-        : json.data || json.experiences || json.items || [];
-      if (Array.isArray(rawList) && rawList.length > 0) {
-        const mapped: ExperienceItem[] = rawList.map(
-          (e: Record<string, unknown>, idx: number) => ({
-            id: Number(e.id) || idx + 1,
-            period: String(
-              e.period ||
-                (e.start_date && e.end_date
-                  ? `${e.start_date} — ${e.end_date}`
-                  : e.duration || "2022 — Present"),
-            ),
-            role: String(e.role || e.position || e.title || `Role ${idx + 1}`),
-            company: String(e.company || e.organization || ""),
-            description: String(e.description || e.details || ""),
-          }),
-        );
-        if (mapped.length > 0) {
+        : json.items || json.data || json.experiences || [];
+      if (Array.isArray(rawList)) {
+        const mapped = mapExperienceList(rawList);
+        if (mapped.length > 0 || isDirectArray) {
           writeCache("hmoni_experience", mapped);
           return mapped;
         }
@@ -1646,39 +1749,101 @@ export async function getExperience(): Promise<ExperienceItem[]> {
       // Try next endpoint
     }
   }
-  return readCache("hmoni_experience", DEFAULT_EXPERIENCE);
+  return readCachedExperience();
+}
+
+export async function getAboutExperiencesData(): Promise<{
+  items: ExperienceItem[];
+  config: AboutPageConfig;
+}> {
+  const endpoints = buildEndpoints("experiences", "experiences").map((u) =>
+    u.includes("?") ? `${u}&includeConfig=1` : `${u}?includeConfig=1`,
+  );
+  for (const url of endpoints) {
+    try {
+      const res = await fetch(url, {
+        cache: "no-store",
+        headers: { Accept: "application/json" },
+      });
+      if (!res.ok) continue;
+      const json = await res.json();
+      const isDirectArray = Array.isArray(json);
+      const rawList = isDirectArray
+        ? json
+        : json.items || json.data || json.experiences || [];
+      const hasList = Array.isArray(rawList);
+      const mapped = hasList ? mapExperienceList(rawList) : [];
+      const rawCfg =
+        !isDirectArray && json?.config && typeof json.config === "object"
+          ? (json.config as Partial<AboutPageConfig>)
+          : null;
+
+      if (mapped.length > 0 || isDirectArray || Boolean(rawCfg)) {
+        if (hasList) writeCache("hmoni_experience", mapped);
+        const mergedCfg: AboutPageConfig = {
+          ...readCachedAboutConfig(),
+          ...(rawCfg || {}),
+        };
+        if (rawCfg) writeCache("hmoni_about_config", mergedCfg);
+        return {
+          items: hasList ? mapped : readCachedExperience(),
+          config: mergedCfg,
+        };
+      }
+    } catch {
+      // Try next endpoint
+    }
+  }
+  return {
+    items: readCachedExperience(),
+    config: readCachedAboutConfig(),
+  };
 }
 
 // -------------------------------------------------------------
 // 10. STATS & ODOMETER COUNTERS
 // -------------------------------------------------------------
 const DEFAULT_STATS: StatItem[] = [
-  { id: 1, stat_key: "happy_clients", label: "Happy Global Clients", number_value: "120", suffix: "+" },
-  { id: 2, stat_key: "completed_projects", label: "Completed Projects", number_value: "300", suffix: "+" },
-  { id: 3, stat_key: "experience_years", label: "Years of Experience", number_value: "6", suffix: "+" },
-  { id: 4, stat_key: "awards_won", label: "Design & Tech Recognition", number_value: "15", suffix: "+" },
+  { id: 1, stat_key: "happy_clients", label: "Happy Global Clients", number_value: "120", suffix: "+", is_active: true, sort_order: 1 },
+  { id: 2, stat_key: "completed_projects", label: "Completed Projects", number_value: "300", suffix: "+", is_active: true, sort_order: 2 },
+  { id: 3, stat_key: "experience_years", label: "Years of Experience", number_value: "6", suffix: "+", is_active: true, sort_order: 3 },
+  { id: 4, stat_key: "awards_won", label: "Design & Tech Recognition", number_value: "15", suffix: "+", is_active: true, sort_order: 4 },
 ];
+
+function mapStatsList(rawList: unknown[]): StatItem[] {
+  return (rawList as Record<string, unknown>[])
+    .map((s, idx) => ({
+      id: Number(s.id) || idx + 1,
+      stat_key: String(s.stat_key || `stat_${idx + 1}`),
+      label: String(s.label || "").trim(),
+      number_value: String(s.number_value ?? "0").trim(),
+      suffix: String(s.suffix ?? "+"),
+      is_active: isRecordActive(s.is_active),
+      sort_order: Number(s.sort_order) || idx + 1,
+    }))
+    .filter((s) => Boolean(s.label) && s.is_active !== false);
+}
+
+export function readCachedStats(): StatItem[] {
+  return readCache("hmoni_stats", DEFAULT_STATS);
+}
 
 export async function getStats(): Promise<StatItem[]> {
   for (const url of buildEndpoints("stats", "stats")) {
     try {
-      const res = await fetch(url, { headers: { Accept: "application/json" } });
+      const res = await fetch(url, {
+        cache: "no-store",
+        headers: { Accept: "application/json" },
+      });
       if (!res.ok) continue;
       const json = await res.json();
-      const rawList = Array.isArray(json)
+      const isDirectArray = Array.isArray(json);
+      const rawList = isDirectArray
         ? json
-        : json.data || json.stats || json.items || [];
-      if (Array.isArray(rawList) && rawList.length > 0) {
-        const mapped: StatItem[] = rawList
-          .map((s: Record<string, unknown>, idx: number) => ({
-            id: Number(s.id) || idx + 1,
-            stat_key: String(s.stat_key || `stat_${idx + 1}`),
-            label: String(s.label || ""),
-            number_value: String(s.number_value ?? "0"),
-            suffix: String(s.suffix ?? "+"),
-          }))
-          .filter((s) => Boolean(s.label));
-        if (mapped.length > 0) {
+        : json.items || json.data || json.stats || [];
+      if (Array.isArray(rawList)) {
+        const mapped = mapStatsList(rawList);
+        if (mapped.length > 0 || isDirectArray) {
           writeCache("hmoni_stats", mapped);
           return mapped;
         }
@@ -1687,46 +1852,130 @@ export async function getStats(): Promise<StatItem[]> {
       // Try next endpoint
     }
   }
-  return readCache("hmoni_stats", DEFAULT_STATS);
+  return readCachedStats();
+}
+
+export async function getStatsSectionData(): Promise<{
+  items: StatItem[];
+  config: AboutPageConfig;
+}> {
+  const endpoints = buildEndpoints("stats", "stats").map((u) =>
+    u.includes("?") ? `${u}&includeConfig=1` : `${u}?includeConfig=1`,
+  );
+  for (const url of endpoints) {
+    try {
+      const res = await fetch(url, {
+        cache: "no-store",
+        headers: { Accept: "application/json" },
+      });
+      if (!res.ok) continue;
+      const json = await res.json();
+      const isDirectArray = Array.isArray(json);
+      const rawList = isDirectArray
+        ? json
+        : json.items || json.data || json.stats || [];
+      const hasList = Array.isArray(rawList);
+      const mapped = hasList ? mapStatsList(rawList) : [];
+      const rawCfg =
+        !isDirectArray && json?.config && typeof json.config === "object"
+          ? (json.config as Partial<AboutPageConfig>)
+          : null;
+
+      if (mapped.length > 0 || isDirectArray || Boolean(rawCfg)) {
+        if (hasList) writeCache("hmoni_stats", mapped);
+        const mergedCfg: AboutPageConfig = {
+          ...readCachedAboutConfig(),
+          ...(rawCfg || {}),
+        };
+        if (rawCfg) writeCache("hmoni_about_config", mergedCfg);
+        return {
+          items: hasList ? mapped : readCachedStats(),
+          config: mergedCfg,
+        };
+      }
+    } catch {
+      // Try next endpoint
+    }
+  }
+  return {
+    items: readCachedStats(),
+    config: readCachedAboutConfig(),
+  };
 }
 
 // -------------------------------------------------------------
 // 11. TECH STACK & SKILLS
 // -------------------------------------------------------------
 const DEFAULT_TECH_STACK: TechStackItem[] = [
-  { id: 1, name: "React & Next.js", category: "Frontend", icon_url: "/assets/imgs/icons/logo-1.svg", proficiency: "98" },
-  { id: 2, name: "TypeScript", category: "Frontend", icon_url: "/assets/imgs/icons/logo-2.svg", proficiency: "96" },
-  { id: 3, name: "Tailwind CSS", category: "Frontend", icon_url: "/assets/imgs/icons/logo-3.svg", proficiency: "98" },
-  { id: 4, name: "Figma & Design Systems", category: "UI/UX Design", icon_url: "/assets/imgs/icons/logo-4.svg", proficiency: "99" },
-  { id: 5, name: "Node.js & MySQL", category: "Backend", icon_url: "/assets/imgs/icons/logo-5.svg", proficiency: "94" },
-  { id: 6, name: "Webflow & Framer", category: "No-Code", icon_url: "/assets/imgs/icons/logo-6.svg", proficiency: "95" },
+  { id: 1, name: "React & Next.js", category: "Frontend", icon_url: "/assets/imgs/icons/logo-1.svg", proficiency: "98", is_active: true, sort_order: 1 },
+  { id: 2, name: "TypeScript", category: "Frontend", icon_url: "/assets/imgs/icons/logo-2.svg", proficiency: "96", is_active: true, sort_order: 2 },
+  { id: 3, name: "Tailwind CSS", category: "Frontend", icon_url: "/assets/imgs/icons/logo-3.svg", proficiency: "98", is_active: true, sort_order: 3 },
+  { id: 4, name: "Figma & Design Systems", category: "UI/UX Design", icon_url: "/assets/imgs/icons/logo-4.svg", proficiency: "99", is_active: true, sort_order: 4 },
+  { id: 5, name: "Node.js & MySQL", category: "Backend", icon_url: "/assets/imgs/icons/logo-5.svg", proficiency: "94", is_active: true, sort_order: 5 },
+  { id: 6, name: "Webflow & Framer", category: "No-Code", icon_url: "/assets/imgs/icons/logo-6.svg", proficiency: "95", is_active: true, sort_order: 6 },
 ];
+
+const LEGACY_ICON_REPLACEMENTS: Record<string, string> = {
+  "/assets/imgs/icons/tech-react.svg": "/assets/imgs/icons/logo-1.svg",
+  "/assets/imgs/icons/tech-ts.svg": "/assets/imgs/icons/logo-2.svg",
+  "/assets/imgs/icons/tech-figma.svg": "/assets/imgs/icons/logo-4.svg",
+  "/assets/imgs/icons/tech-css.svg": "/assets/imgs/icons/logo-3.svg",
+  "/assets/imgs/icons/tech-node.svg": "/assets/imgs/icons/logo-5.svg",
+  "/assets/imgs/icons/tech-mysql.svg": "/assets/imgs/icons/logo-6.svg",
+};
+
+function sanitizeTechIconUrl(raw: string, idx: number): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return `/assets/imgs/icons/logo-${(idx % 15) + 1}.svg`;
+  for (const [legacy, valid] of Object.entries(LEGACY_ICON_REPLACEMENTS)) {
+    if (trimmed === legacy || trimmed.endsWith(legacy)) {
+      return valid;
+    }
+  }
+  return trimmed;
+}
+
+function mapTechStackList(rawList: unknown[]): TechStackItem[] {
+  return (rawList as Record<string, unknown>[])
+    .map((t, idx) => ({
+      id: Number(t.id) || idx + 1,
+      name: String(t.name || t.title || "").trim(),
+      category: String(t.category || "Development").trim(),
+      icon_url: sanitizeTechIconUrl(
+        String(t.icon_url || t.icon || t.image_url || ""),
+        idx,
+      ),
+      proficiency: String(t.proficiency || t.level || "95"),
+      is_active: isRecordActive(t.is_active),
+      sort_order: Number(t.sort_order) || idx + 1,
+    }))
+    .filter((t) => Boolean(t.name) && t.is_active !== false);
+}
+
+export function readCachedTechStack(): TechStackItem[] {
+  const cached = readCache("hmoni_techstack", DEFAULT_TECH_STACK);
+  return cached.map((t, idx) => ({
+    ...t,
+    icon_url: sanitizeTechIconUrl(t.icon_url || "", idx),
+  }));
+}
 
 export async function getTechStack(): Promise<TechStackItem[]> {
   for (const url of buildEndpoints("techstack", "techstack")) {
     try {
-      const res = await fetch(url, { headers: { Accept: "application/json" } });
+      const res = await fetch(url, {
+        cache: "no-store",
+        headers: { Accept: "application/json" },
+      });
       if (!res.ok) continue;
       const json = await res.json();
-      const rawList = Array.isArray(json)
+      const isDirectArray = Array.isArray(json);
+      const rawList = isDirectArray
         ? json
-        : json.data || json.techstack || json.items || [];
-      if (Array.isArray(rawList) && rawList.length > 0) {
-        const mapped: TechStackItem[] = rawList
-          .map((t: Record<string, unknown>, idx: number) => ({
-            id: Number(t.id) || idx + 1,
-            name: String(t.name || t.title || `Tech ${idx + 1}`),
-            category: String(t.category || "Development"),
-            icon_url: String(
-              t.icon_url ||
-                t.icon ||
-                t.image_url ||
-                `/assets/imgs/icons/logo-${(idx % 15) + 1}.svg`,
-            ),
-            proficiency: String(t.proficiency || t.level || "95"),
-          }))
-          .filter((t) => Boolean(t.name));
-        if (mapped.length > 0) {
+        : json.items || json.data || json.techstack || [];
+      if (Array.isArray(rawList)) {
+        const mapped = mapTechStackList(rawList);
+        if (mapped.length > 0 || isDirectArray) {
           writeCache("hmoni_techstack", mapped);
           return mapped;
         }
@@ -1735,7 +1984,55 @@ export async function getTechStack(): Promise<TechStackItem[]> {
       // Try next endpoint
     }
   }
-  return readCache("hmoni_techstack", DEFAULT_TECH_STACK);
+  return readCachedTechStack();
+}
+
+export async function getTechStackSectionData(): Promise<{
+  items: TechStackItem[];
+  config: AboutPageConfig;
+}> {
+  const endpoints = buildEndpoints("techstack", "techstack").map((u) =>
+    u.includes("?") ? `${u}&includeConfig=1` : `${u}?includeConfig=1`,
+  );
+  for (const url of endpoints) {
+    try {
+      const res = await fetch(url, {
+        cache: "no-store",
+        headers: { Accept: "application/json" },
+      });
+      if (!res.ok) continue;
+      const json = await res.json();
+      const isDirectArray = Array.isArray(json);
+      const rawList = isDirectArray
+        ? json
+        : json.items || json.data || json.techstack || [];
+      const hasList = Array.isArray(rawList);
+      const mapped = hasList ? mapTechStackList(rawList) : [];
+      const rawCfg =
+        !isDirectArray && json?.config && typeof json.config === "object"
+          ? (json.config as Partial<AboutPageConfig>)
+          : null;
+
+      if (mapped.length > 0 || isDirectArray || Boolean(rawCfg)) {
+        if (hasList) writeCache("hmoni_techstack", mapped);
+        const mergedCfg: AboutPageConfig = {
+          ...readCachedAboutConfig(),
+          ...(rawCfg || {}),
+        };
+        if (rawCfg) writeCache("hmoni_about_config", mergedCfg);
+        return {
+          items: hasList ? mapped : readCachedTechStack(),
+          config: mergedCfg,
+        };
+      }
+    } catch {
+      // Try next endpoint
+    }
+  }
+  return {
+    items: readCachedTechStack(),
+    config: readCachedAboutConfig(),
+  };
 }
 
 // -------------------------------------------------------------
