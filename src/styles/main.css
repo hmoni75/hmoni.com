@@ -6299,14 +6299,14 @@ input[type=color] {
 }
 
 .case-study-hero__title {
-  margin: 0 0 24px;
+  margin: 0 0 28px;
   font-family: var(--at-ff-heading);
   font-weight: 500;
-  font-size: clamp(36px, 5.4vw, 84px);
-  line-height: 1.05;
+  font-size: 120px;
+  line-height: 1.03;
   letter-spacing: -0.04em;
   color: var(--at-neutral-950);
-  max-width: 1180px;
+  max-width: 1720px;
 }
 
 .case-study-hero__bar {
@@ -6380,7 +6380,7 @@ input[type=color] {
   width: auto;
   max-width: 100%;
   height: auto;
-  max-height: 650px;
+  max-height: 600px;
   margin-left: auto;
   margin-right: auto;
   -o-object-fit: contain;
@@ -6399,7 +6399,7 @@ input[type=color] {
   margin: 0 0 20px;
   font-family: var(--at-ff-heading);
   font-weight: 600;
-  font-size: clamp(22px, 1.8vw, 28px);
+  font-size: clamp(24px, 1.9vw, 30px);
   line-height: 1.28;
   letter-spacing: -0.025em;
   color: var(--at-neutral-950);
@@ -6407,8 +6407,8 @@ input[type=color] {
 
 .case-study-rich-content {
   font-family: var(--at-ff-body);
-  font-size: 1.0625rem;
-  line-height: 1.74;
+  font-size: 20px;
+  line-height: 30px;
   letter-spacing: -0.01em;
   color: var(--at-neutral-700);
 }
@@ -6417,8 +6417,18 @@ input[type=color] {
   color: #d0cfd4;
 }
 
+.case-study-rich-content p,
+.case-study-rich-content li {
+  font-family: var(--at-ff-body);
+  font-size: 20px;
+  line-height: 30px;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  color: inherit;
+}
+
 .case-study-rich-content p {
-  margin: 0 0 1.35rem;
+  margin: 0 0 24px;
 }
 
 .case-study-rich-content p:last-child {
@@ -6464,7 +6474,8 @@ input[type=color] {
   width: 100%;
   border-collapse: collapse;
   margin: 1.75rem 0;
-  font-size: 0.975rem;
+  font-size: 18px;
+  line-height: 28px;
 }
 
 .case-study-rich-content th,
@@ -6649,6 +6660,12 @@ input[type=color] {
   transform: translate(2px, -2px);
 }
 
+@media (max-width: 1199.98px) {
+  .case-study-hero__title {
+    font-size: clamp(44px, 7.5vw, 84px);
+  }
+}
+
 @media (max-width: 991.98px) {
   .case-study-page {
     padding-top: 124px;
@@ -6673,6 +6690,10 @@ input[type=color] {
   .case-study-page {
     padding-top: 112px;
     padding-bottom: 68px;
+  }
+
+  .case-study-hero__title {
+    font-size: clamp(36px, 9.5vw, 52px);
   }
 
   .case-study-media-grid--split {
