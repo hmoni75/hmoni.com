@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import {
   DEFAULT_SITE_SETTINGS,
+  getImgSrc,
   getSiteSettings,
+  readCachedSiteSettings,
   type SiteSettings,
 } from "@/services/api";
 
@@ -18,7 +20,9 @@ export default function PageMeta({
   image,
   url = "https://hmoni.com",
 }: Props) {
-  const [settings, setSettings] = useState<SiteSettings>(DEFAULT_SITE_SETTINGS);
+  const [settings, setSettings] = useState<SiteSettings>(() =>
+    readCachedSiteSettings(),
+  );
 
   useEffect(() => {
     let active = true;
@@ -41,8 +45,11 @@ export default function PageMeta({
       "";
     const resolvedKeywords =
       settings.metaKeywords || DEFAULT_SITE_SETTINGS.metaKeywords || "";
-    const resolvedImage =
+    const rawImage =
       image || settings.ogImage || DEFAULT_SITE_SETTINGS.ogImage || "";
+    const resolvedImage = rawImage
+      ? getImgSrc(rawImage, DEFAULT_SITE_SETTINGS.ogImage || "")
+      : "";
 
     const formattedTitle = title.includes(brand)
       ? title

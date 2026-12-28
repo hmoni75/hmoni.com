@@ -2,9 +2,10 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import RevealText from "@/shared/effects/RevealText";
 import {
-  DEFAULT_SITE_SETTINGS,
   getSiteSettings,
   getSocials,
+  readCachedSiteSettings,
+  readCachedSocials,
   saveContact,
   type SiteSettings,
   type SocialLink,
@@ -50,8 +51,12 @@ export default function ContactDetails({
 }: {
   classList?: string;
 }) {
-  const [settings, setSettings] = useState<SiteSettings>(DEFAULT_SITE_SETTINGS);
-  const [socials, setSocials] = useState<SocialLink[]>([]);
+  const [settings, setSettings] = useState<SiteSettings>(() =>
+    readCachedSiteSettings(),
+  );
+  const [socials, setSocials] = useState<SocialLink[]>(() =>
+    readCachedSocials(),
+  );
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
@@ -76,7 +81,7 @@ export default function ContactDetails({
   }, []);
 
   const contactEmail = settings.contactEmail || "hello@hmoni.com";
-  const contactPhone = settings.contactPhone || "+880 1700-000000";
+  const contactPhone = settings.contactPhone || "+880 1931-488975";
   const phoneHref = `tel:${contactPhone.replace(/[^+\d]/g, "")}`;
 
   const offices = [
@@ -86,7 +91,7 @@ export default function ContactDetails({
       address:
         settings.officeAddress ||
         "IT Incubation & Training Center KUET, Khulna - 9203, Bangladesh",
-      hours: settings.workingHours || "Mo - Sa (9am - 5pm)",
+      hours: settings.workingHours || "Sat - Thu (9am - 5pm)",
     },
     {
       icon: OFFICE_ICON_2,
@@ -94,7 +99,7 @@ export default function ContactDetails({
       address:
         settings.studioAddress ||
         "H Moni Digital Studio, Khulna - 9203, Bangladesh",
-      hours: settings.workingHours || "Mo - Sa (9am - 5pm)",
+      hours: settings.workingHours || "Sat - Thu (9am - 5pm)",
     },
   ];
 
@@ -122,7 +127,7 @@ export default function ContactDetails({
     } else {
       setStatus({
         ok: false,
-        text: "Unable to send your message right now. Please email hello@hmoni.com directly.",
+        text: `Unable to send your message right now. Please email ${contactEmail} directly.`,
       });
     }
   }

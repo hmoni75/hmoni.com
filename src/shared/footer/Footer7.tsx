@@ -1,9 +1,14 @@
 import { Link } from "react-router-dom";
-import { useEffect, useState } from "react";
-import { getSocials as fetchSocialsApi, SocialLink } from "@/services/api";
-
-
-// Footer 7 (Home 7) - Big nav with arrow SVGs, socials, decorative SVGs, contact, newsletter, "ELEVATE STARTUPS" word
+import { useEffect, useState, type FormEvent } from "react";
+import {
+  getSiteSettings,
+  getSocials,
+  readCachedSiteSettings,
+  readCachedSocials,
+  subscribeNewsletter,
+  type SiteSettings,
+  type SocialLink,
+} from "@/services/api";
 
 const NAV_LINKS = [
   { label: "Home", href: "/", delay: "0.1" },
@@ -12,8 +17,6 @@ const NAV_LINKS = [
   { label: "Blog", href: "/blog", delay: "0.4" },
   { label: "Contact", href: "/contact", delay: "0.5" },
 ];
-
-// Social links will be fetched dynamically inside the Footer7 component
 
 const NAV_ARROW_SVG = (
   <svg
@@ -96,21 +99,97 @@ const DECO_SVG_3 = (
   </svg>
 );
 
+function parseWorkingHours(raw: string): { label: string; value: string } {
+  const trimmed = raw.trim();
+  const parenMatch = trimmed.match(/^([^(]+)\(([^)]+)\)$/);
+  if (parenMatch) {
+    return {
+      label: parenMatch[1].trim(),
+      value: parenMatch[2].trim(),
+    };
+  }
+  if (trimmed.includes("·")) {
+    const [first, ...rest] = trimmed.split("·");
+    return {
+      label: first.trim(),
+      value: rest.join("·").trim(),
+    };
+  }
+  return {
+    label: "Working Hours",
+    value: trimmed || "9am - 5pm",
+  };
+}
+
 export default function Footer7() {
-  const [socials, setSocials] = useState<{ id: number; label: string; url: string; delay?: string }[]>([]);
+  const [socials, setSocials] = useState<SocialLink[]>(() =>
+    readCachedSocials(),
+  );
+  const [settings, setSettings] = useState<SiteSettings>(() =>
+    readCachedSiteSettings(),
+  );
+
+  const [newsletterEmail, setNewsletterEmail] = useState("");
+  const [subscribing, setSubscribing] = useState(false);
+  const [subFeedback, setSubFeedback] = useState<{
+    ok: boolean;
+    text: string;
+  } | null>(null);
 
   useEffect(() => {
-    fetchSocialsApi().then((data: SocialLink[]) => {
-      setSocials(
-        data.map((s, idx) => ({
-          id: s.id,
-          label: s.platform || s.handle || `Social ${idx + 1}`,
-          url: s.url || '#',
-          delay: `${0.1 + idx * 0.1}`,
-        }))
-      );
-    }).catch(() => {});
+    let active = true;
+    getSocials()
+      .then((data) => {
+        if (active && Array.isArray(data)) setSocials(data);
+      })
+      .catch(() => {});
+    getSiteSettings()
+      .then((data) => {
+        if (active && data) setSettings(data);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
   }, []);
+
+  async function handleNewsletterSubmit(e: FormEvent) {
+    e.preventDefault();
+    if (subscribing) return;
+    setSubscribing(true);
+    setSubFeedback(null);
+    const result = await subscribeNewsletter(
+      newsletterEmail,
+      "footer-newsletter",
+    );
+    setSubscribing(false);
+    if (result.ok) {
+      setNewsletterEmail("");
+      setSubFeedback({
+        ok: true,
+        text: "Subscribed! Thank you for joining my newsletter.",
+      });
+    } else {
+      setSubFeedback({
+        ok: false,
+        text: result.error || "Unable to subscribe right now.",
+      });
+    }
+  }
+
+  const contactEmail = settings.contactEmail || "hello@hmoni.com";
+  const contactPhone = (settings.contactPhone || "").trim();
+  const officeAddress =
+    settings.officeAddress ||
+    "IT Incubation & Training Center KUET, Khulna - 9203";
+  const hours = parseWorkingHours(
+    settings.workingHours || "Sat - Thu (9am - 5pm)",
+  );
+  const newsletterHeading = (settings.footerNewsletterTitle || "").trim();
+  const footerWord = (settings.footerWord || "A WORLD OF H MONI").trim();
+  const copyrightText =
+    (settings.copyrightText || "").trim() ||
+    `${settings.brandName || "H Moni"} © 2026`;
 
   return (
     <footer className="footer-7 overflow-hidden">
@@ -138,21 +217,29 @@ export default function Footer7() {
             <div className="col-xxl-3 col-lg-4 col-md-6">
               <div className="alt-footer-social-item">
                 <ul className="list-unstyled mb-0">
-                  {socials.map((social, idx) => (
-                    <li
-                      key={social.id || social.label}
-                      className="at_fade_anim"
-                      data-delay={social.delay || `${0.1 + idx * 0.1}`}
-                    >
-                      <Link to={social.url} aria-label={social.label}>
-                        <div className="d-flex align-items-center gap-2">
-                          {/* Optional: icon can be added here based on social.platform */}
-                          {social.label}
-                        </div>
-                        {SOCIAL_ARROW_SVG}
-                      </Link>
-                    </li>
-                  ))}
+                  {socials.map((social, idx) => {
+                    const label =
+                      social.platform || social.handle || `Social ${idx + 1}`;
+                    return (
+                      <li
+                        key={social.id || label}
+                        className="at_fade_anim"
+                        data-delay={`${(0.1 + idx * 0.1).toFixed(1)}`}
+                      >
+                        <a
+                          href={social.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          aria-label={label}
+                        >
+                          <div className="d-flex align-items-center gap-2">
+                            {label}
+                          </div>
+                          {SOCIAL_ARROW_SVG}
+                        </a>
+                      </li>
+                    );
+                  })}
                 </ul>
               </div>
             </div>
@@ -175,32 +262,35 @@ export default function Footer7() {
             {/* Contact */}
             <div className="col-xxl-3 col-lg-4 col-md-6">
               <div className="footer-7__contact">
-                {/* <p
-                  className="footer-7__contact-line mb-1 at_fade_anim"
-                  data-delay="0.1"
-                >
-                  <Link to="tel:+12125557398">+212 - 555-7398</Link>
-                </p> */}
+                {contactPhone ? (
+                  <p
+                    className="footer-7__contact-line mb-1 at_fade_anim"
+                    data-delay="0.1"
+                  >
+                    <a href={`tel:${contactPhone.replace(/[^+\d]/g, "")}`}>
+                      {contactPhone}
+                    </a>
+                  </p>
+                ) : null}
                 <p
                   className="footer-7__contact-line mb-3 at_fade_anim"
                   data-delay="0.2"
                 >
-                  <Link to="mailto:hello@hmoni.com">hello@hmoni.com</Link>
+                  <a href={`mailto:${contactEmail}`}>{contactEmail}</a>
                 </p>
                 <p
                   className="footer-7__address mb-0 at_fade_anim"
                   data-delay="0.3"
                 >
-                  IT Incubation & Training Center KUET, <br />
-                  Khulna - 9203
+                  {officeAddress}
                 </p>
 
                 <div
                   className="footer-7__hours mt-30 at_fade_anim"
                   data-delay="0.4"
                 >
-                  <p className="footer-7__hours-label mb-1">Sat - Thu</p>
-                  <p className="footer-7__hours-value mb-0">9am - 5pm</p>
+                  <p className="footer-7__hours-label mb-1">{hours.label}</p>
+                  <p className="footer-7__hours-value mb-0">{hours.value}</p>
                 </div>
               </div>
             </div>
@@ -212,15 +302,20 @@ export default function Footer7() {
                   className="footer-7__newsletter-title mb-3 at_fade_anim"
                   data-delay="0.1"
                 >
-                  Sign up for
-                  <br />
-                  my monthly newsletter
+                  {newsletterHeading ? (
+                    newsletterHeading
+                  ) : (
+                    <>
+                      Sign up for
+                      <br />
+                      my monthly newsletter
+                    </>
+                  )}
                 </p>
                 <form
                   className="footer-7__form at_fade_anim"
                   data-delay="0.2"
-                  action="#"
-                  method="post"
+                  onSubmit={handleNewsletterSubmit}
                 >
                   <label className="visually-hidden" htmlFor="footer7Email">
                     Email
@@ -231,12 +326,22 @@ export default function Footer7() {
                     type="email"
                     name="email"
                     placeholder="Email"
+                    value={newsletterEmail}
+                    onChange={(e) => setNewsletterEmail(e.target.value)}
                     required
                   />
-                  <button className="footer-7__submit" type="submit">
+                  <button
+                    className="footer-7__submit"
+                    type="submit"
+                    disabled={subscribing}
+                  >
                     <span>
-                      <span className="text-1">Subscribe Now</span>
-                      <span className="text-2">Subscribe Now</span>
+                      <span className="text-1">
+                        {subscribing ? "Subscribing..." : "Subscribe Now"}
+                      </span>
+                      <span className="text-2">
+                        {subscribing ? "Subscribing..." : "Subscribe Now"}
+                      </span>
                     </span>
                     <i aria-hidden="true">
                       <svg
@@ -266,6 +371,15 @@ export default function Footer7() {
                     </i>
                   </button>
                 </form>
+                {subFeedback ? (
+                  <p
+                    className="mt-2 mb-0 fz-13 fw-500"
+                    style={{ color: subFeedback.ok ? "#48FF76" : "#ff6b6b" }}
+                    role="status"
+                  >
+                    {subFeedback.text}
+                  </p>
+                ) : null}
               </div>
             </div>
           </div>
@@ -279,7 +393,7 @@ export default function Footer7() {
               className="footer-7__word fw-900 mb-0 text-scale-anim"
               aria-hidden="true"
             >
-              A WORLD OF H MONI
+              {footerWord}
             </h2>
           </div>
         </div>
@@ -287,16 +401,16 @@ export default function Footer7() {
         {/* Bottom */}
         <div className="footer-7__bottom" data-delay="0.1" data-start="100%">
           <div className="footer-7__bottom-inner d-flex flex-wrap gap-3 align-items-center justify-content-between">
-            <span className="footer-7__copy">H Moni &copy; 2026</span>
+            <span className="footer-7__copy">{copyrightText}</span>
             <ul className="footer-7__policies list-unstyled d-flex flex-wrap gap-3 mb-0">
               <li>
-                <Link to="#">Privacy Policy</Link>
+                <Link to="/contact">Privacy Policy</Link>
               </li>
               <li>
-                <Link to="#">Terms of Use</Link>
+                <Link to="/contact">Terms of Use</Link>
               </li>
               <li>
-                <Link to="#">Refund Policy</Link>
+                <Link to="/contact">Refund Policy</Link>
               </li>
             </ul>
           </div>

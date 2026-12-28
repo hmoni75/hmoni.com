@@ -224,6 +224,8 @@ export interface SocialLink {
   platform: string;
   url: string;
   handle: string;
+  is_active?: boolean;
+  sort_order?: number;
 }
 
 export interface ExperienceItem {
@@ -318,6 +320,9 @@ export interface SiteSettings {
   officeAddress?: string;
   studioAddress?: string;
   workingHours?: string;
+  footerNewsletterTitle?: string;
+  footerWord?: string;
+  copyrightText?: string;
   metaTitle?: string;
   metaDescription?: string;
   metaKeywords?: string;
@@ -1584,31 +1589,51 @@ export async function getFaqsSectionData(): Promise<{
 // -------------------------------------------------------------
 // 8. SOCIAL LINKS
 // -------------------------------------------------------------
-const DEFAULT_SOCIALS: SocialLink[] = [
+export const DEFAULT_SOCIALS: SocialLink[] = [
   { id: 1, platform: "Twitter", url: "https://twitter.com/hmoni", handle: "@hmoni" },
-  { id: 2, platform: "LinkedIn", url: "https://linkedin.com/in/hmoni", handle: "H Moni" },
-  { id: 3, platform: "GitHub", url: "https://github.com/hmoni75", handle: "@hmoni75" },
+  { id: 2, platform: "LinkedIn", url: "https://linkedin.com/in/hmoni", handle: "hmoni" },
+  { id: 3, platform: "GitHub", url: "https://github.com/hmoni75", handle: "hmoni75" },
+  { id: 4, platform: "Instagram", url: "https://instagram.com/hmoni", handle: "@hmoni" },
 ];
+
+export function readCachedSocials(): SocialLink[] {
+  return readCache("hmoni_socials", DEFAULT_SOCIALS);
+}
 
 export async function getSocials(): Promise<SocialLink[]> {
   for (const url of buildEndpoints("socials", "socials")) {
     try {
-      const res = await fetch(url, { headers: { Accept: "application/json" } });
+      const res = await fetch(url, {
+        headers: { Accept: "application/json" },
+        cache: "no-store",
+      });
       if (!res.ok) continue;
+      const ct = res.headers.get("content-type") || "";
+      if (!ct.includes("application/json")) continue;
       const json = await res.json();
-      const rawList = Array.isArray(json)
+      const isDirectArray = Array.isArray(json);
+      const rawList = isDirectArray
         ? json
-        : json.data || json.socials || json.items || [];
-      if (Array.isArray(rawList) && rawList.length > 0) {
+        : json?.data || json?.socials || json?.items;
+      if (Array.isArray(rawList)) {
         const mapped: SocialLink[] = rawList
+          .filter(
+            (s: Record<string, unknown>) =>
+              s.is_active !== false && s.is_active !== 0 && s.is_active !== "0",
+          )
           .map((s: Record<string, unknown>, idx: number) => ({
             id: Number(s.id) || idx + 1,
-            platform: String(s.platform || s.label || s.name || `Social ${idx + 1}`),
-            url: String(s.url || s.href || s.link || "#"),
-            handle: String(s.handle || s.username || ""),
+            platform: String(
+              s.platform || s.label || s.name || `Social ${idx + 1}`,
+            ).trim(),
+            url: String(s.url || s.href || s.link || "").trim(),
+            handle: String(s.handle || s.username || "").trim(),
+            is_active: true,
+            sort_order:
+              typeof s.sort_order === "number" ? s.sort_order : idx,
           }))
-          .filter((s) => Boolean(s.platform && s.url));
-        if (mapped.length > 0) {
+          .filter((s) => Boolean(s.platform && s.url && s.url !== "#"));
+        if (mapped.length > 0 || isDirectArray) {
           writeCache("hmoni_socials", mapped);
           return mapped;
         }
@@ -1617,7 +1642,7 @@ export async function getSocials(): Promise<SocialLink[]> {
       // Try next endpoint
     }
   }
-  return readCache("hmoni_socials", DEFAULT_SOCIALS);
+  return readCachedSocials();
 }
 
 // -------------------------------------------------------------
@@ -2243,7 +2268,11 @@ export async function saveContact(data: {
         },
         body: JSON.stringify(data),
       });
-      if (res.ok) return true;
+      const ct = res.headers.get("content-type") || "";
+      if (res.ok && ct.includes("application/json")) {
+        const json = await res.json().catch(() => ({}));
+        if (json?.ok !== false && !json?.error) return true;
+      }
     } catch {
       // Try next endpoint
     }
@@ -2269,8 +2298,12 @@ export async function subscribeNewsletter(
         },
         body: JSON.stringify({ email: trimmed, source }),
       });
-      if (res.ok) return { ok: true };
+      const ct = res.headers.get("content-type") || "";
+      if (!ct.includes("application/json")) continue;
       const json = await res.json().catch(() => ({}));
+      if (res.ok && json?.ok !== false && !json?.error) {
+        return { ok: true };
+      }
       if (res.status >= 400 && res.status < 500 && json?.error) {
         return { ok: false, error: String(json.error) };
       }
@@ -2288,10 +2321,14 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   brandName: "H Moni",
   tagline: "Creative Designer, Full-Stack Engineer & Digital Studio",
   contactEmail: "hello@hmoni.com",
-  contactPhone: "+880 1700-000000",
+  contactPhone: "+880 1931-488975",
   officeAddress: "IT Incubation & Training Center KUET, Khulna - 9203, Bangladesh",
   studioAddress: "H Moni Digital Studio, Khulna - 9203, Bangladesh",
-  workingHours: "Mo - Sa (9am - 5pm)",
+  workingHours: "Sat - Thu (9am - 5pm)",
+  footerNewsletterTitle:
+    "Sign up for my monthly newsletter",
+  footerWord: "A WORLD OF H MONI",
+  copyrightText: "H Moni © 2026",
   metaTitle: "H Moni — Creative Designer, Full-Stack Engineer & Digital Studio",
   metaDescription:
     "H Moni — Official Portfolio & Creative Studio. Crafting high-performance digital experiences, UI/UX design, brand strategy, and modern web engineering.",
@@ -2300,11 +2337,20 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   ogImage: "https://hmoni.com/assets/imgs/template/logo/favicon.svg",
 };
 
+export function readCachedSiteSettings(): SiteSettings {
+  return readCache("hmoni_site_settings", DEFAULT_SITE_SETTINGS);
+}
+
 export async function getSiteSettings(): Promise<SiteSettings> {
   for (const url of buildEndpoints("settings", "settings")) {
     try {
-      const res = await fetch(url, { headers: { Accept: "application/json" } });
+      const res = await fetch(url, {
+        headers: { Accept: "application/json" },
+        cache: "no-store",
+      });
       if (!res.ok) continue;
+      const ct = res.headers.get("content-type") || "";
+      if (!ct.includes("application/json")) continue;
       const json = await res.json();
       const obj = (json && typeof json === "object" && !Array.isArray(json)
         ? json.settings || json.data || json
@@ -2321,7 +2367,7 @@ export async function getSiteSettings(): Promise<SiteSettings> {
       // Try next endpoint
     }
   }
-  return readCache("hmoni_site_settings", DEFAULT_SITE_SETTINGS);
+  return readCachedSiteSettings();
 }
 
 // -------------------------------------------------------------
@@ -2330,18 +2376,30 @@ export async function getSiteSettings(): Promise<SiteSettings> {
 export const MANAGE_CV_DOWNLOAD_ENDPOINTS = [
   ...(ENV_API_BASE ? [`${ENV_API_BASE}/cv/download`, `${ENV_API_BASE}/cv`] : []),
   "/api/manage-cv/download",
-  "/api/manage-cv.php",
   "https://qa.hmoni.com/api/cv/download",
   "https://qa.hmoni.com/api/cv",
   "https://manage.hmoni.com/api/cv/download",
-  "https://manage.hmoni.com/api/cv",
   "/assets/cv.pdf",
 ];
+
+function extractDispositionFilename(header: string | null): string | null {
+  if (!header) return null;
+  const utf8Match = header.match(/filename\*=UTF-8''([^;\n]+)/i);
+  if (utf8Match?.[1]) {
+    try {
+      return decodeURIComponent(utf8Match[1].trim());
+    } catch {
+      return utf8Match[1].trim();
+    }
+  }
+  const match = header.match(/filename="?([^";\n]+)"?/i);
+  return match?.[1]?.trim() || null;
+}
 
 export async function downloadCv(): Promise<void> {
   for (const url of MANAGE_CV_DOWNLOAD_ENDPOINTS) {
     try {
-      const res = await fetch(url);
+      const res = await fetch(url, { cache: "no-store" });
       if (!res.ok) continue;
 
       const contentType = res.headers.get("content-type") || "";
@@ -2349,11 +2407,14 @@ export async function downloadCv(): Promise<void> {
         contentType.includes("application/pdf") ||
         contentType.includes("octet-stream")
       ) {
+        const filename =
+          extractDispositionFilename(res.headers.get("content-disposition")) ||
+          "H_Moni_CV.pdf";
         const blob = await res.blob();
         const blobUrl = window.URL.createObjectURL(blob);
         const link = document.createElement("a");
         link.href = blobUrl;
-        link.download = "H_Moni_CV.pdf";
+        link.download = filename;
         document.body.appendChild(link);
         link.click();
         link.remove();
@@ -2364,11 +2425,13 @@ export async function downloadCv(): Promise<void> {
       if (contentType.includes("application/json")) {
         const json = await res.json();
         const fileUrl =
+          json?.cv?.file_url ||
+          json?.downloadUrl ||
           json?.data?.file_url ||
           json?.data?.url ||
           json?.file_url ||
           json?.url;
-        if (fileUrl) {
+        if (fileUrl && !String(fileUrl).endsWith("/api/cv")) {
           window.open(getImgSrc(fileUrl, fileUrl), "_blank");
           return;
         }

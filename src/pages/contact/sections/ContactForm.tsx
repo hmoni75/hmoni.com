@@ -1,9 +1,15 @@
-import { useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import RevealText from "@/shared/effects/RevealText";
-import { saveContact } from "@/services/api";
-
-// Contact 1 Section 1 - Reach out / Contact form
+import {
+  getSiteSettings,
+  getSocials,
+  readCachedSiteSettings,
+  readCachedSocials,
+  saveContact,
+  type SiteSettings,
+  type SocialLink,
+} from "@/services/api";
 
 const ARROW_SVG = (
   <svg
@@ -110,11 +116,10 @@ const AVATARS = [
   },
 ];
 
-const SOCIAL_ITEMS = [
-  {
-    label: "Twitter",
-    href: "#",
-    icon: (
+function renderSocialIcon(platform: string): ReactNode {
+  const key = platform.toLowerCase().replace(/[^a-z]/g, "");
+  if (key.includes("twitter") || key === "x") {
+    return (
       <svg
         xmlns="http://www.w3.org/2000/svg"
         width="16"
@@ -129,12 +134,10 @@ const SOCIAL_ITEMS = [
           fill="currentColor"
         />
       </svg>
-    ),
-  },
-  {
-    label: "Facebook",
-    href: "#",
-    icon: (
+    );
+  }
+  if (key.includes("facebook")) {
+    return (
       <svg
         xmlns="http://www.w3.org/2000/svg"
         width="18"
@@ -147,12 +150,10 @@ const SOCIAL_ITEMS = [
           fill="currentColor"
         />
       </svg>
-    ),
-  },
-  {
-    label: "Linkedin",
-    href: "#",
-    icon: (
+    );
+  }
+  if (key.includes("linkedin")) {
+    return (
       <svg
         xmlns="http://www.w3.org/2000/svg"
         width="18"
@@ -165,12 +166,10 @@ const SOCIAL_ITEMS = [
           fill="currentColor"
         />
       </svg>
-    ),
-  },
-  {
-    label: "Instagram",
-    href: "#",
-    icon: (
+    );
+  }
+  if (key.includes("instagram")) {
+    return (
       <svg
         xmlns="http://www.w3.org/2000/svg"
         width="18"
@@ -178,17 +177,22 @@ const SOCIAL_ITEMS = [
         viewBox="0 0 18 18"
         fill="none"
       >
-        <path
-          d="M9.92475 0C10.9376 0.00167406 11.4509 0.00703828 11.8945 0.0202418L12.0692 0.025948C12.2709 0.0331213 12.47 0.0421215 12.7101 0.0533719C13.6678 0.0976265 14.3211 0.249129 14.8949 0.471887C15.4881 0.700648 15.9892 1.00966 16.4894 1.50993C16.9889 2.0102 17.298 2.51271 17.5275 3.10448C17.7494 3.67751 17.901 4.33153 17.946 5.28931C17.9567 5.52933 17.9653 5.72841 17.9725 5.93024L17.9781 6.10492C17.9913 6.5484 17.9973 7.06177 17.9992 8.07471L17.9999 8.74577C18 8.82777 18 8.91237 18 8.99967L17.9999 9.25357L17.9994 9.92472C17.9977 10.9376 17.9923 11.451 17.9791 11.8944L17.9734 12.0691C17.9662 12.271 17.9572 12.4701 17.946 12.7101C17.9017 13.6679 17.7494 14.3211 17.5275 14.8949C17.2987 15.4882 16.9889 15.9892 16.4894 16.4895C15.9892 16.989 15.4859 17.298 14.8949 17.5275C14.3211 17.7495 13.6678 17.901 12.7101 17.946C12.47 17.9567 12.2709 17.9654 12.0692 17.9725L11.8945 17.9781C11.4509 17.9914 10.9376 17.9973 9.92475 17.9993L9.25359 18C9.1716 18 9.087 18 8.99969 18H8.7458L8.07464 17.9994C7.06175 17.9977 6.54839 17.9924 6.1049 17.9791L5.93022 17.9734C5.72839 17.9662 5.5293 17.9572 5.2893 17.946C4.33151 17.9018 3.67899 17.7495 3.10448 17.5275C2.51195 17.2988 2.01018 16.989 1.50992 16.4895C1.00965 15.9892 0.701394 15.4859 0.471886 14.8949C0.249129 14.3211 0.0983735 13.6679 0.053372 12.7101C0.0426796 12.4701 0.0339582 12.271 0.026893 12.0691L0.0212318 11.8944C0.00806435 11.451 0.00206123 10.9376 0.000117163 9.92472L0 8.07471C0.00167406 7.06177 0.00702925 6.5484 0.0202327 6.10492L0.0259479 5.93024C0.0331212 5.72841 0.0421216 5.52933 0.053372 5.28931C0.0976175 4.33078 0.249129 3.67825 0.471886 3.10448C0.700638 2.51196 1.00965 2.0102 1.50992 1.50993C2.01018 1.00966 2.51271 0.701396 3.10448 0.471887C3.67825 0.249129 4.33077 0.0983735 5.2893 0.0533719C5.5293 0.0426885 5.72839 0.0339673 5.93022 0.026902L6.1049 0.0212407C6.54839 0.00806417 7.06175 0.00206102 8.07464 0.000116949L9.92475 0ZM8.99969 4.49953C6.51298 4.49953 4.49952 6.51518 4.49952 8.99967C4.49952 11.4864 6.51517 13.4998 8.99969 13.4998C11.4864 13.4998 13.4998 11.4842 13.4998 8.99967C13.4998 6.513 11.4841 4.49953 8.99969 4.49953ZM8.99969 6.2996C10.491 6.2996 11.6998 7.50805 11.6998 8.99967C11.6998 10.4909 10.4913 11.6998 8.99969 11.6998C7.50843 11.6998 6.29958 10.4914 6.29958 8.99967C6.29958 7.50841 7.50798 6.2996 8.99969 6.2996ZM13.7249 3.14949C13.1045 3.14949 12.5998 3.65342 12.5998 4.27376C12.5998 4.89411 13.1037 5.39882 13.7249 5.39882C14.3452 5.39882 14.8499 4.89489 14.8499 4.27376C14.8499 3.65342 14.3443 3.14871 13.7249 3.14949Z"
-          fill="currentColor"
+        <rect
+          x="1.5"
+          y="1.5"
+          width="15"
+          height="15"
+          rx="4.2"
+          stroke="currentColor"
+          strokeWidth="1.7"
         />
+        <circle cx="9" cy="9" r="3.4" stroke="currentColor" strokeWidth="1.7" />
+        <circle cx="13.3" cy="4.7" r="1" fill="currentColor" />
       </svg>
-    ),
-  },
-  {
-    label: "Youtube",
-    href: "#",
-    icon: (
+    );
+  }
+  if (key.includes("youtube")) {
+    return (
       <svg
         xmlns="http://www.w3.org/2000/svg"
         width="18"
@@ -203,11 +207,46 @@ const SOCIAL_ITEMS = [
           fill="currentColor"
         />
       </svg>
-    ),
-  },
-];
+    );
+  }
+  if (key.includes("github")) {
+    return (
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        width="18"
+        height="18"
+        viewBox="0 0 24 24"
+        fill="currentColor"
+      >
+        <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.27-.01-1.17-.02-2.12-3.2.7-3.88-1.36-3.88-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.23-1.28-5.23-5.68 0-1.26.45-2.28 1.18-3.09-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.78 0c2.2-1.49 3.16-1.18 3.16-1.18.63 1.58.24 2.75.12 3.04.74.81 1.18 1.83 1.18 3.09 0 4.41-2.69 5.38-5.25 5.67.41.36.78 1.06.78 2.13 0 1.54-.01 2.78-.01 3.16 0 .31.21.68.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z" />
+      </svg>
+    );
+  }
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      width="17"
+      height="17"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.9"
+    >
+      <circle cx="12" cy="12" r="9.5" />
+      <path d="M2.5 12h19" />
+      <path d="M12 2.5a14.5 14.5 0 0 1 0 19 14.5 14.5 0 0 1 0-19Z" />
+    </svg>
+  );
+}
 
 export default function Section1() {
+  const [settings, setSettings] = useState<SiteSettings>(() =>
+    readCachedSiteSettings(),
+  );
+  const [socials, setSocials] = useState<SocialLink[]>(() =>
+    readCachedSocials(),
+  );
+
   const [formData, setFormData] = useState({
     name: "",
     email: "",
@@ -215,10 +254,38 @@ export default function Section1() {
     message: "",
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [showModal, setShowModal] = useState(false);
   const [submittedData, setSubmittedData] = useState<typeof formData | null>(
     null,
   );
+
+  useEffect(() => {
+    let active = true;
+    getSiteSettings()
+      .then((data) => {
+        if (active && data) setSettings(data);
+      })
+      .catch(() => {});
+    getSocials()
+      .then((data) => {
+        if (active && Array.isArray(data)) setSocials(data);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const contactEmail = settings.contactEmail || "hello@hmoni.com";
+  const contactPhone = (settings.contactPhone || "").trim();
+  const officeAddress =
+    settings.officeAddress ||
+    "IT Incubation & Training Center KUET, Khulna - 9203, Bangladesh";
+  const studioAddress =
+    settings.studioAddress ||
+    "H Moni Digital Studio, Khulna - 9203, Bangladesh";
+  const workingHours = settings.workingHours || "Sat - Thu (9am - 5pm)";
 
   const handleChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
@@ -228,45 +295,56 @@ export default function Section1() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
     setIsSubmitting(true);
+    setSubmitError(null);
+
+    const payload = {
+      name: formData.name.trim(),
+      email: formData.email.trim(),
+      phone: formData.phone.trim(),
+      message: formData.message.trim(),
+    };
 
     try {
-      // Send to both APIs simultaneously
-      await Promise.allSettled([
-        // 1. Save to manage.hmoni.com/api/contacts
-        saveContact({
-          name: formData.name,
-          email: formData.email,
-          phone: formData.phone,
-          message: formData.message,
-        }),
-        // 2. Send email notification via web3forms
-        fetch("https://api.web3forms.com/submit", {
+      const saved = await saveContact(payload);
+
+      const web3Key = (
+        import.meta.env.VITE_WEB3FORMS_ACCESS_KEY || ""
+      ).trim();
+      if (web3Key && web3Key !== "YOUR_ACCESS_KEY_HERE") {
+        void fetch("https://api.web3forms.com/submit", {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
             Accept: "application/json",
           },
           body: JSON.stringify({
-            access_key:
-              import.meta.env.VITE_WEB3FORMS_ACCESS_KEY || "YOUR_ACCESS_KEY_HERE",
-            subject: `New Inquiry from ${formData.name} — H Moni Website`,
+            access_key: web3Key,
+            subject: `New Inquiry from ${payload.name} — H Moni Website`,
             from_name: "H Moni Portfolio Website",
-            to_email: "hello@hmoni.com",
-            name: formData.name,
-            email: formData.email,
-            phone: formData.phone,
-            message: formData.message,
+            to_email: contactEmail,
+            ...payload,
           }),
-        }),
-      ]);
-    } catch (err) {
-      console.log("Form submission error:", err);
-    } finally {
-      setIsSubmitting(false);
-      setSubmittedData({ ...formData });
+        }).catch(() => {});
+      }
+
+      if (!saved) {
+        setSubmitError(
+          `Unable to submit your message right now. Please email ${contactEmail} directly.`,
+        );
+        return;
+      }
+
+      setSubmittedData({ ...payload });
       setShowModal(true);
       setFormData({ name: "", email: "", phone: "", message: "" });
+    } catch {
+      setSubmitError(
+        `Unable to submit your message right now. Please email ${contactEmail} directly.`,
+      );
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -297,16 +375,27 @@ export default function Section1() {
                   <div>
                     <h6 className="fw-600">Office</h6>
                     <span className="fz-font-md neutral-500">
-                      IT Incubation & Training Center KUET,
-                      <br className="d-block" />
-                      Khulna - 9203, Bangladesh
+                      {officeAddress}
                       <br className="d-block" />
                       Hours:{" "}
-                      <span className="neutral-900">Mo - Sa (9am - 5pm)</span>
+                      <span className="neutral-900">{workingHours}</span>
+                      {contactPhone ? (
+                        <>
+                          <br className="d-block" />
+                          Phone:{" "}
+                          <span className="neutral-900">
+                            <a
+                              href={`tel:${contactPhone.replace(/[^+\d]/g, "")}`}
+                            >
+                              {contactPhone}
+                            </a>
+                          </span>
+                        </>
+                      ) : null}
                       <br className="d-block" />
                       Email:{" "}
                       <span className="neutral-900">
-                        <a href="mailto:hello@hmoni.com">hello@hmoni.com</a>
+                        <a href={`mailto:${contactEmail}`}>{contactEmail}</a>
                       </span>
                     </span>
                   </div>
@@ -316,16 +405,14 @@ export default function Section1() {
                   <div>
                     <h6 className="fw-600">Studio</h6>
                     <span className="fz-font-md neutral-500">
-                      H Moni Digital Studio
-                      <br className="d-block" />
-                      Khulna - 9203, Bangladesh
+                      {studioAddress}
                       <br className="d-block" />
                       Hours:{" "}
-                      <span className="neutral-900">Mo - Sa (9am - 5pm)</span>
+                      <span className="neutral-900">{workingHours}</span>
                       <br className="d-block" />
                       Email:{" "}
                       <span className="neutral-900">
-                        <a href="mailto:hello@hmoni.com">hello@hmoni.com</a>
+                        <a href={`mailto:${contactEmail}`}>{contactEmail}</a>
                       </span>
                     </span>
                   </div>
@@ -432,37 +519,51 @@ export default function Section1() {
                   </i>
                 </button>
               </div>
+              {submitError ? (
+                <p className="mt-3 mb-0 fw-500" style={{ color: "#dc2626" }}>
+                  {submitError}
+                </p>
+              ) : null}
               <p className="sec-4-about-form__disclaimer">
                 By submitting, you agree to the{" "}
-                <Link to="#" className="sec-4-about-form__link">
+                <Link to="/contact" className="sec-4-about-form__link">
                   Terms
                 </Link>{" "}
                 and{" "}
-                <Link to="#" className="sec-4-about-form__link">
+                <Link to="/contact" className="sec-4-about-form__link">
                   Privacy Policy
                 </Link>
                 .
               </p>
             </form>
           </div>
-          <div className="col-xxl-4 col-lg-5 ms-auto pb-40">
-            <h6 className="fw-600 mb-3">Follow Me</h6>
-            <div className="alt-footer-social-item white-mode w-50">
-              <ul>
-                {SOCIAL_ITEMS.map((item, i) => (
-                  <li key={i}>
-                    <a href={item.href}>
-                      <span className="d-flex align-items-center gap-2">
-                        <div className="icon-social">{item.icon}</div>
-                        {item.label}
-                      </span>
-                      <div className="icon">{ARROW_ICON_SM}</div>
-                    </a>
-                  </li>
-                ))}
-              </ul>
+          {socials.length > 0 ? (
+            <div className="col-xxl-4 col-lg-5 ms-auto pb-40">
+              <h6 className="fw-600 mb-3">Follow Me</h6>
+              <div className="alt-footer-social-item white-mode w-50">
+                <ul>
+                  {socials.map((item) => (
+                    <li key={item.id || item.platform}>
+                      <a
+                        href={item.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        aria-label={item.platform}
+                      >
+                        <span className="d-flex align-items-center gap-2">
+                          <div className="icon-social">
+                            {renderSocialIcon(item.platform)}
+                          </div>
+                          {item.platform}
+                        </span>
+                        <div className="icon">{ARROW_ICON_SM}</div>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             </div>
-          </div>
+          ) : null}
         </div>
       </div>
 
@@ -533,8 +634,8 @@ export default function Section1() {
                 <strong style={{ color: "#ffffff" }}>
                   {submittedData.name}
                 </strong>
-                ! Your message has been sent to{" "}
-                <strong style={{ color: "#F0460E" }}>hello@hmoni.com</strong>.
+                ! Your message has been delivered to{" "}
+                <strong style={{ color: "#F0460E" }}>{contactEmail}</strong>.
               </p>
             </div>
 
@@ -581,7 +682,7 @@ export default function Section1() {
                     className="fw-500 mb-0 fz-13 fst-italic"
                     style={{ whiteSpace: "pre-wrap", color: "#e4e4e7" }}
                   >
-                    "{submittedData.message}"
+                    &ldquo;{submittedData.message}&rdquo;
                   </p>
                 </div>
               </div>
