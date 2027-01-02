@@ -1932,26 +1932,37 @@ export async function getStatsSectionData(): Promise<{
 // 11. TECH STACK & SKILLS
 // -------------------------------------------------------------
 const DEFAULT_TECH_STACK: TechStackItem[] = [
-  { id: 1, name: "React & Next.js", category: "Frontend", icon_url: "/assets/imgs/icons/logo-1.svg", proficiency: "98", is_active: true, sort_order: 1 },
-  { id: 2, name: "TypeScript", category: "Frontend", icon_url: "/assets/imgs/icons/logo-2.svg", proficiency: "96", is_active: true, sort_order: 2 },
-  { id: 3, name: "Tailwind CSS", category: "Frontend", icon_url: "/assets/imgs/icons/logo-3.svg", proficiency: "98", is_active: true, sort_order: 3 },
-  { id: 4, name: "Figma & Design Systems", category: "UI/UX Design", icon_url: "/assets/imgs/icons/logo-4.svg", proficiency: "99", is_active: true, sort_order: 4 },
-  { id: 5, name: "Node.js & MySQL", category: "Backend", icon_url: "/assets/imgs/icons/logo-5.svg", proficiency: "94", is_active: true, sort_order: 5 },
-  { id: 6, name: "Webflow & Framer", category: "No-Code", icon_url: "/assets/imgs/icons/logo-6.svg", proficiency: "95", is_active: true, sort_order: 6 },
+  { id: 1, name: "Figma & Design Systems", category: "UI/UX Design", icon_url: "/brand/tech/figma.svg", proficiency: "99", is_active: true, sort_order: 1 },
+  { id: 2, name: "Adobe XD", category: "UI/UX Design", icon_url: "/brand/tech/adobe-xd.svg", proficiency: "96", is_active: true, sort_order: 2 },
+  { id: 3, name: "Adobe Photoshop", category: "Graphic Design", icon_url: "/brand/tech/adobe-photoshop.svg", proficiency: "97", is_active: true, sort_order: 3 },
+  { id: 4, name: "Adobe Illustrator", category: "Graphic Design", icon_url: "/brand/tech/adobe-illustrator.svg", proficiency: "98", is_active: true, sort_order: 4 },
+  { id: 5, name: "Adobe Premiere Pro", category: "Video & Motion", icon_url: "/brand/tech/adobe-premiere-pro.svg", proficiency: "92", is_active: true, sort_order: 5 },
+  { id: 6, name: "Adobe After Effects", category: "Video & Motion", icon_url: "/brand/tech/adobe-after-effects.svg", proficiency: "91", is_active: true, sort_order: 6 },
+  { id: 7, name: "React & Next.js", category: "Frontend", icon_url: "/brand/tech/react.svg", proficiency: "98", is_active: true, sort_order: 7 },
+  { id: 8, name: "TypeScript", category: "Frontend", icon_url: "/brand/tech/typescript.svg", proficiency: "97", is_active: true, sort_order: 8 },
+  { id: 9, name: "Modern CSS & GSAP", category: "Styling & Motion", icon_url: "/brand/tech/css3.svg", proficiency: "96", is_active: true, sort_order: 9 },
+  { id: 10, name: "Node.js & REST APIs", category: "Backend", icon_url: "/brand/tech/nodejs.svg", proficiency: "93", is_active: true, sort_order: 10 },
+  { id: 11, name: "MySQL & Drizzle ORM", category: "Database", icon_url: "/brand/tech/mysql.svg", proficiency: "92", is_active: true, sort_order: 11 },
 ];
 
 const LEGACY_ICON_REPLACEMENTS: Record<string, string> = {
-  "/assets/imgs/icons/tech-react.svg": "/assets/imgs/icons/logo-1.svg",
-  "/assets/imgs/icons/tech-ts.svg": "/assets/imgs/icons/logo-2.svg",
-  "/assets/imgs/icons/tech-figma.svg": "/assets/imgs/icons/logo-4.svg",
-  "/assets/imgs/icons/tech-css.svg": "/assets/imgs/icons/logo-3.svg",
-  "/assets/imgs/icons/tech-node.svg": "/assets/imgs/icons/logo-5.svg",
-  "/assets/imgs/icons/tech-mysql.svg": "/assets/imgs/icons/logo-6.svg",
+  "/assets/imgs/icons/tech-react.svg": "/brand/tech/react.svg",
+  "/assets/imgs/icons/logo-1.svg": "/brand/tech/react.svg",
+  "/assets/imgs/icons/tech-ts.svg": "/brand/tech/typescript.svg",
+  "/assets/imgs/icons/logo-2.svg": "/brand/tech/typescript.svg",
+  "/assets/imgs/icons/tech-css.svg": "/brand/tech/css3.svg",
+  "/assets/imgs/icons/logo-3.svg": "/brand/tech/css3.svg",
+  "/assets/imgs/icons/tech-figma.svg": "/brand/tech/figma.svg",
+  "/assets/imgs/icons/logo-4.svg": "/brand/tech/figma.svg",
+  "/assets/imgs/icons/tech-node.svg": "/brand/tech/nodejs.svg",
+  "/assets/imgs/icons/logo-5.svg": "/brand/tech/nodejs.svg",
+  "/assets/imgs/icons/tech-mysql.svg": "/brand/tech/mysql.svg",
+  "/assets/imgs/icons/logo-6.svg": "/brand/tech/mysql.svg",
 };
 
-function sanitizeTechIconUrl(raw: string, idx: number): string {
+function sanitizeTechIconUrl(raw: string, _idx: number): string {
   const trimmed = raw.trim();
-  if (!trimmed) return `/assets/imgs/icons/logo-${(idx % 15) + 1}.svg`;
+  if (!trimmed) return `/brand/tech/figma.svg`;
   for (const [legacy, valid] of Object.entries(LEGACY_ICON_REPLACEMENTS)) {
     if (trimmed === legacy || trimmed.endsWith(legacy)) {
       return valid;
