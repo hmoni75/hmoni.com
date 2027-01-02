@@ -135,6 +135,7 @@ export interface ProcessStep {
   step_number?: number | string;
   title: string;
   desc?: string;
+  about_desc?: string;
   description?: string;
   icon?: string;
   image_url?: string;
@@ -1143,10 +1144,10 @@ export async function getPricingSectionData(): Promise<{
 // 5. PROCESS PHILOSOPHY
 // -------------------------------------------------------------
 const DEFAULT_PROCESS: ProcessStep[] = [
-  { id: 1, step_num: "01", step_number: 1, title: "Discovery & Alignment", desc: "Uncovering core business goals, user needs, and architectural direction.", tags: ["Strategy", "Audit", "Goals"], img: "/assets/imgs/pages/img-138.webp", delay: "0.05" },
-  { id: 2, step_num: "02", step_number: 2, title: "Architecture & UX", desc: "Building wireframes, content hierarchy, and intuitive user journeys.", tags: ["Wireframe", "UX Research", "Flows"], img: "/assets/imgs/pages/img-139.webp", delay: "0.15" },
-  { id: 3, step_num: "03", step_number: 3, title: "Visual Direction & UI", desc: "Crafting elevated UI components, micro-animations, and visual systems.", tags: ["Figma", "Design System", "Motion"], img: "/assets/imgs/pages/img-140.webp", delay: "0.25" },
-  { id: 4, step_num: "04", step_number: 4, title: "Production Build & Launch", desc: "Developing clean React/Next.js code, performing QA tests, and shipping to production.", tags: ["React", "Testing", "Deploy"], img: "/assets/imgs/pages/img-141.webp", delay: "0.35" },
+  { id: 1, step_num: "01", step_number: 1, title: "Discovery & Alignment", desc: "Uncovering core business goals, user needs, and architectural direction.", about_desc: "Uncovering core business goals, user needs, and architectural direction through stakeholder alignment, product audits, and structured strategic planning.", tags: ["Strategy", "Audit", "Goals"], img: "/assets/imgs/pages/img-138.webp", delay: "0.05" },
+  { id: 2, step_num: "02", step_number: 2, title: "Architecture & UX", desc: "Building wireframes, content hierarchy, and intuitive user journeys.", about_desc: "Building wireframes, content hierarchy, and intuitive user journeys that simplify complex workflows and set a resilient foundation before high-fidelity visual design.", tags: ["Wireframe", "UX Research", "Flows"], img: "/assets/imgs/pages/img-139.webp", delay: "0.15" },
+  { id: 3, step_num: "03", step_number: 3, title: "Visual Direction & UI", desc: "Crafting elevated UI components, micro-animations, and visual systems.", about_desc: "Crafting elevated UI components, purposeful micro-animations, and tokenized design systems in Figma so every screen feels cohesive, distinctive, and effortless to use.", tags: ["Figma", "Design System", "Motion"], img: "/assets/imgs/pages/img-140.webp", delay: "0.25" },
+  { id: 4, step_num: "04", step_number: 4, title: "Production Build & Launch", desc: "Developing clean React/Next.js code, performing QA tests, and shipping to production.", about_desc: "Developing clean React/Next.js code, performing rigorous cross-device QA tests, and shipping accessible, fast-loading digital products ready to scale in production.", tags: ["React", "Testing", "Deploy"], img: "/assets/imgs/pages/img-141.webp", delay: "0.35" },
 ];
 
 function mapProcessStepsList(rawList: unknown[]): ProcessStep[] {
@@ -1166,6 +1167,8 @@ function mapProcessStepsList(rawList: unknown[]): ProcessStep[] {
         p.img || p.image || p.image_url || defaultImgs[idx % defaultImgs.length],
       );
       const desc = String(p.desc || p.desc_text || p.description || p.summary || "");
+      const aboutDesc =
+        String(p.about_desc || p.full_desc || "").trim() || desc;
       const isActive =
         p.is_active === undefined || p.is_active === null
           ? true
@@ -1179,6 +1182,7 @@ function mapProcessStepsList(rawList: unknown[]): ProcessStep[] {
         step_number: numVal,
         title: String(p.title || p.name || `Step ${idx + 1}`).trim(),
         desc,
+        about_desc: aboutDesc,
         description: desc,
         icon: String(p.icon || ""),
         image_url: String(p.image_url || ""),

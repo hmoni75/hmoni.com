@@ -173,8 +173,11 @@ export default function AboutProcess() {
                                   </span>
                                 </div>
                               </div>
-                              <p className="process-card__desc text-truncate-3 mb-0">
-                                {item.desc || item.description}
+                              <p
+                                className="process-card__desc mb-0"
+                                style={{ whiteSpace: "pre-line" }}
+                              >
+                                {item.about_desc || item.desc || item.description}
                               </p>
                             </div>
                           </div>
