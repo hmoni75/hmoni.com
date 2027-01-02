@@ -6409,6 +6409,10 @@ input[type=color] {
   box-shadow: 0 8px 22px rgba(240, 70, 14, 0.16);
 }
 
+[data-bs-theme="dark"] .testimonial-cart-wrap.style-2 {
+  background-color: #ffffff0d !important;
+}
+
 [data-bs-theme="dark"] .footer-7 {
   background-image:
     radial-gradient(ellipse at 12% 18%, rgba(177, 45, 34, 0.14), transparent 42%),
