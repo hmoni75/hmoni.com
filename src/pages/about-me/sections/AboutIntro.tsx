@@ -186,9 +186,10 @@ export default function AboutIntro() {
           data-speed=".4"
           src={bannerSrc}
           alt="H Moni"
-          width={1400}
-          height={700}
-          loading="lazy"
+          width={3840}
+          height={1500}
+          decoding="async"
+          fetchPriority="high"
         />
       </div>
 
