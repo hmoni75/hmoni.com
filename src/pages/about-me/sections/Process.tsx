@@ -139,8 +139,8 @@ export default function AboutProcess() {
                   return (
                     <div key={item.id || i} className="item">
                       <div className="process-card">
-                        <div className="row g-xxl-5 align-items-center">
-                          <div className="col-xxl-4 col-lg-5 order-lg-1 order-2">
+                        <div className="process-card__grid">
+                          <div className="process-card__media">
                             <div className="process-card__img-wrap">
                               <img
                                 src={getImgSrc(
@@ -148,38 +148,36 @@ export default function AboutProcess() {
                                   DEFAULT_IMGS[i % DEFAULT_IMGS.length],
                                 )}
                                 alt={item.title}
-                                width={500}
-                                height={350}
+                                width={294}
+                                height={392}
                                 className="img-cover"
                                 loading="lazy"
                               />
                             </div>
                           </div>
-                          <div className="col-xxl-8 col-lg-7 order-lg-2 order-1 mb-lg-0 mb-4">
-                            <div className="process-card__content">
-                              <div className="process-card__header flex-xxl-row flex-column align-items-start">
-                                <h5 className="process-card__title">
-                                  {formattedTitle}
-                                </h5>
-                                <div className="process-card__meta d-flex align-items-md-center flex-md-row flex-column gap-2">
-                                  <span className="process-card__meta-text">
-                                    Step {num}{" "}
-                                    <span className="process-card__meta-label">
-                                      {tagSummary}
-                                    </span>
+                          <div className="process-card__content">
+                            <div className="process-card__header">
+                              <h5 className="process-card__title">
+                                {formattedTitle}
+                              </h5>
+                              <div className="process-card__meta d-flex align-items-md-center flex-md-row flex-column gap-2">
+                                <span className="process-card__meta-text">
+                                  Step {num}{" "}
+                                  <span className="process-card__meta-label">
+                                    {tagSummary}
                                   </span>
-                                  <span className="process-card__icon rounded-circle">
-                                    {PLUS_ICON}
-                                  </span>
-                                </div>
+                                </span>
+                                <span className="process-card__icon rounded-circle">
+                                  {PLUS_ICON}
+                                </span>
                               </div>
-                              <p
-                                className="process-card__desc mb-0"
-                                style={{ whiteSpace: "pre-line" }}
-                              >
-                                {item.about_desc || item.desc || item.description}
-                              </p>
                             </div>
+                            <p
+                              className="process-card__desc mb-0"
+                              style={{ whiteSpace: "pre-line" }}
+                            >
+                              {item.about_desc || item.desc || item.description}
+                            </p>
                           </div>
                         </div>
                       </div>
